@@ -51,6 +51,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!--
+                فتح الشاشة الرئيسية من زر «📲 دفعات Binaa OCR» في تطبيق بناء: binaaocr://open
+                Chrome لا يفتح إلا نشاطًا فيه BROWSABLE. لا بيانات تُقرأ من الرابط، ولا صلاحية جديدة.
+            -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="binaaocr" android:host="open" />
+            </intent-filter>
         </activity>
 
         <!--
