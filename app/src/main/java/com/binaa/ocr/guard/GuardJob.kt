@@ -1,0 +1,28 @@
+package com.binaa.ocr.guard
+
+import android.app.job.JobParameters
+import android.app.job.JobService
+import kotlin.concurrent.thread
+
+/** يعمل حين تُضاف صورة إلى المعرض: يقرأ الصور الجديدة خارج الخيط الرئيسي، ثم يعيد الجدولة. */
+class GuardJob : JobService() {
+
+    @Volatile
+    private var worker: Thread? = null
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        worker = thread(name = "binaa-guard") {
+            runCatching { GuardScanner(applicationContext).scan() }
+            jobFinished(params, false)
+            Guard.schedule(applicationContext)
+        }
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean {
+        worker?.interrupt()
+        // أوقفه النظام قبل أن ينتهي: ما لم يُقرأ يُقرأ في التشغيل التالي (العلامة لا تتقدم قبل القراءة).
+        Guard.schedule(applicationContext)
+        return false
+    }
+}

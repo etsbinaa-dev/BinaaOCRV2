@@ -102,6 +102,8 @@ fun HomeScreen(
             modifier = Modifier.testTag("version"),
         )
         Spacer(Modifier.height(20.dp))
+        com.binaa.ocr.guard.GuardCard()
+        Spacer(Modifier.height(16.dp))
         val empty = state.pending.isEmpty() && state.archived.isEmpty()
         // الإرشاد فقط قبل أول دفعة؛ بعدها الشاشة كلها للدفعات.
         if (empty) {
