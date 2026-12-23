@@ -283,7 +283,8 @@ class GuardScanner(private val context: Context) {
                 .distinct()
                 .count { !isSaved(context, it) }
             val pending = runCatching { PaymentStore(java.io.File(context.filesDir, PaymentStore.DIR_NAME)).pending().size }.getOrDefault(0)
-            if (unsaved == 0 && pending == 0) return
+            val ledgerOpen = BankLedger.all(context).count { it.state == BankEntry.OPEN }
+            if (unsaved == 0 && pending == 0 && ledgerOpen == 0) return
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.guard_channel), NotificationManager.IMPORTANCE_DEFAULT),
@@ -296,6 +297,7 @@ class GuardScanner(private val context: Context) {
             val text = buildList {
                 if (unsaved > 0) add(context.getString(R.string.guard_reminder_unsaved, unsaved))
                 if (pending > 0) add(context.getString(R.string.guard_reminder_pending, pending))
+                if (ledgerOpen > 0) add(context.getString(R.string.guard_reminder_ledger, ledgerOpen))
             }.joinToString(" · ")
             val n = NotificationCompat.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)

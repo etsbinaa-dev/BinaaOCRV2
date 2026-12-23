@@ -1,0 +1,125 @@
+package com.binaa.ocr.guard
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/** تحويل وارد واحد كما أعلنه تطبيق البنك في إشعاره. */
+data class BankEntry(
+    val id: String,
+    val at: Long,
+    val provider: String,
+    val cents: Long,
+    val name: String?,
+    val phone: String?,
+    val ref: String?,
+    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر. */
+    val state: String = OPEN,
+) {
+    companion object {
+        const val OPEN = "OPEN"
+        const val DONE = "DONE"
+        const val DIRECT = "DIRECT"
+    }
+}
+
+/**
+ * «دفتر البنوك»: كل تحويل يصلك (بنكيلي، BIM، السداد، مصرفي، Click، BCI) من إشعار تطبيقه، في قائمة واحدة على الهاتف.
+ * يبقى «لم يُغلق» حتى تضغط «أدخلته» أو «شراء مباشر». لا إنترنت. يُحذف ما مضى عليه 30 يومًا.
+ * الإرسال منك، والمشتريات، وشحن البطاقة لا تدخل الدفتر.
+ */
+object BankLedger {
+
+    private const val FILE = "bank_ledger.json"
+    private const val KEEP_MS = 30L * 86_400_000L
+
+    private val PACKAGES = mapOf(
+        "mr.bpm.digitalbanking.consumer" to "BANKILY",
+        "mr.digi.sedad" to "SEDAD",
+        "com.tagpay.mwallet.masrvi" to "MASRVI",
+        "com.tagpay.mwallet.bnm.click" to "CLICK",
+        "mr.next.bcipaymr" to "BCIPAY",
+    )
+
+    fun providerOf(pkg: String): String? = PACKAGES[pkg] ?: if ("bim" in pkg.lowercase()) "BIMBANK" else null
+
+    // استلام (من عيّنات حقيقية لكل تطبيق)
+    private val SENDER_BANKILY = Regex("""(?:Exp[ée]diteur|المرسل)\s*:\s*([^,\n]+),\s*(\d+)""")
+    private val WASALAKUM = Regex("""وصلكم\s+من\s+(.+?)\s*\(\s*(\d+)\s*\)\s*مبلغ""")
+    private val VOUS_A_ENVOYE = Regex("""(?:^|\n)\s*(.+?)\s+vous\s+a\s+envoy[ée]""", RegexOption.IGNORE_CASE)
+    private val ARSALA_LAKA = Regex("""أرسل\s+لك\s+(.+?)\s+(?:[\d.,]+\s*MRU|المبلغ)""")
+    private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك""")
+    // إرسال منك / مشتريات / شحن: لا تدخل الدفتر
+    private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy""", RegexOption.IGNORE_CASE)
+    private val AMOUNT = Regex("""(\d[\d\s]*(?:[.,]\d+)?)\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
+    private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)""", RegexOption.IGNORE_CASE)
+    private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
+
+    /** تحويل وارد من نص إشعار تطبيق بنك، أو null (ليس واردًا، أو صيغة غير معروفة). */
+    fun parse(pkg: String, title: String?, text: String, postTime: Long): BankEntry? {
+        val provider = providerOf(pkg) ?: return null
+        val t = (listOfNotNull(title, text).joinToString("\n")).replace(TASHKEEL, "")
+        var name: String? = null
+        var phone: String? = null
+        val incoming = when {
+            SENDER_BANKILY.find(t)?.also { name = it.groupValues[1].trim(); phone = it.groupValues[2] } != null -> true
+            WASALAKUM.find(t)?.also { name = it.groupValues[1].trim(); phone = it.groupValues[2] } != null -> true
+            VOUS_A_ENVOYE.find(t)?.also { name = it.groupValues[1].trim() } != null -> true
+            ARSALA_LAKA.find(t)?.also { name = it.groupValues[1].trim() } != null -> true
+            DEPOSIT.containsMatchIn(t) -> true
+            OUTGOING.containsMatchIn(t) -> false
+            // بنكيلي يكتب أحيانًا «تحويل أموال — المبلغ» فقط: نعدّه واردًا (الشك = سطر زائد تغلقه، لا دفعة ضائعة).
+            provider == "BANKILY" && "تحويل" in t -> true
+            else -> false
+        }
+        if (!incoming) return null
+        val cents = AMOUNT.find(t)?.groupValues?.get(1)?.replace(" ", "")?.replace(',', '.')?.toDoubleOrNull()
+            ?.let { Math.round(it * 100) }?.takeIf { it > 0 } ?: return null
+        val ref = REF.find(t)?.let { m -> m.groupValues[1].ifEmpty { m.groupValues[2] } }?.takeIf { it.isNotEmpty() }
+        val id = "$provider|$cents|" + (ref ?: (postTime / 60_000).toString())
+        return BankEntry(id, postTime, provider, cents, name?.take(60), phone, ref)
+    }
+
+    @Synchronized
+    fun all(context: Context): List<BankEntry> = runCatching {
+        val f = File(context.filesDir, FILE)
+        if (!f.exists()) return emptyList()
+        val arr = JSONArray(f.readText())
+        (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            BankEntry(
+                o.getString("id"), o.getLong("at"), o.getString("provider"), o.getLong("cents"),
+                o.optString("name").ifEmpty { null }, o.optString("phone").ifEmpty { null }, o.optString("ref").ifEmpty { null },
+                o.optString("state", BankEntry.OPEN),
+            )
+        }
+    }.getOrDefault(emptyList())
+
+    @Synchronized
+    fun add(context: Context, e: BankEntry) {
+        val list = all(context)
+        if (list.any { it.id == e.id }) return
+        write(context, list + e)
+    }
+
+    @Synchronized
+    fun setState(context: Context, id: String, state: String) {
+        write(context, all(context).map { if (it.id == id) it.copy(state = state) else it })
+    }
+
+    private fun write(context: Context, list: List<BankEntry>) {
+        val now = System.currentTimeMillis()
+        val arr = JSONArray()
+        list.filter { now - it.at < KEEP_MS }.sortedByDescending { it.at }.forEach { e ->
+            arr.put(
+                JSONObject().put("id", e.id).put("at", e.at).put("provider", e.provider).put("cents", e.cents)
+                    .put("name", e.name ?: "").put("phone", e.phone ?: "").put("ref", e.ref ?: "").put("state", e.state),
+            )
+        }
+        val f = File(context.filesDir, FILE)
+        val tmp = File(context.filesDir, "$FILE.tmp")
+        tmp.writeText(arr.toString())
+        tmp.renameTo(f)
+    }
+}
