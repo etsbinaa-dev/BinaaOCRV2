@@ -97,6 +97,20 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!--
+            «الحارس» يعرف اسم المرسل: يسمع إشعارات WhatsApp وWhatsApp Business فقط («📷 صورة» + اسم المرسل + الوقت).
+            ليس صلاحية تُطلب: المالك يفعّله بنفسه من «الوصول إلى الإشعارات» في إعدادات Android.
+        -->
+        <service
+            android:name=".guard.WhatsAppNameListener"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".guard.GuardBootReceiver"
             android:exported="true">

@@ -71,6 +71,7 @@ class IntakeActivity : ComponentActivity() {
         val fromClip = intent.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }.orEmpty()
         // من إشعار الحارس: الاتجاه معروف، والاسم لا يُقرأ من صورة الإيصال الأصلية.
         val guard = intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_DIRECTION)?.takeIf { it == "INCOMING" || it == "OUTGOING" }
-        return ShareRequest(action, (fromExtras + fromClip).distinct(), guard)
+        val guardName = if (guard != null) intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_NAME)?.trim()?.takeIf { it.isNotEmpty() } else null
+        return ShareRequest(action, (fromExtras + fromClip).distinct(), guard, guardName)
     }
 }
