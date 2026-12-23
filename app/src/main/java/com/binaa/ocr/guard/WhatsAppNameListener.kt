@@ -7,20 +7,35 @@ import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationCompat
 
 /**
- * «الحارس» يعرف اسم المرسل: يسمع إشعارات WhatsApp وWhatsApp Business فقط، ويحفظ لكل «📷 صورة» وصلت:
+ * يسمع إشعارات تطبيقات البنوك (⇒ «دفتر البنوك»: كل تحويل وارد) وإشعارات WhatsApp/Business فقط. من واتساب يحفظ لكل «📷 صورة» وصلت:
  * اسم المرسل ووقت الإشعار. لا نص رسائل ولا صور ولا أي تطبيق آخر. يُفعَّل من إعدادات Android بيد المالك.
  * الحارس يطابق صورة الإيصال الجديدة بإشعار صورة وصل قبلها بدقائق قليلة.
  */
 class WhatsAppNameListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName !in PACKAGES) return
+        if (sbn.packageName !in PACKAGES) { runCatching { recordBank(applicationContext, sbn) }; return }
         val n = sbn.notification ?: return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         runCatching { record(applicationContext, sbn.postTime, n) }
     }
 
+    /** عند التفعيل أو إعادة الاتصال: ما في لوحة الإشعارات الآن من تطبيقات البنوك يدخل الدفتر. */
+    override fun onListenerConnected() {
+        runCatching { activeNotifications?.forEach { recordBank(applicationContext, it) } }
+    }
+
     companion object {
+        /** «دفتر البنوك»: إشعار تطبيق بنك (فقط) ⇒ تحويل وارد في الدفتر. */
+        private fun recordBank(context: Context, sbn: StatusBarNotification) {
+            if (BankLedger.providerOf(sbn.packageName) == null) return
+            val n = sbn.notification ?: return
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
+            val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+            val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
+            BankLedger.parse(sbn.packageName, title, text, sbn.postTime)?.let { BankLedger.add(context, it) }
+        }
+
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
         private const val PREFS = "guard"
         private const val KEY_PHOTOS = "wa_photos"

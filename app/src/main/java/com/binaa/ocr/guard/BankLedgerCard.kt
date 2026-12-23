@@ -1,0 +1,130 @@
+package com.binaa.ocr.guard
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.binaa.ocr.R
+import com.binaa.ocr.core.archive.PaymentStatus
+import com.binaa.ocr.core.archive.PaymentStore
+import com.binaa.ocr.ui.theme.Binaa
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+
+/**
+ * «دفتر البنوك» في الشاشة الرئيسية: التحويلات الواردة التي لم تُغلق بعد، الأحدث أولًا.
+ * إن حُفظ إيصالها (من الحارس أو المشاركة) يظهر اسمه 📎. «أدخلته» أو «شراء مباشر» يُغلقها.
+ */
+@Composable
+fun BankLedgerCard() {
+    val context = LocalContext.current
+    val colors = Binaa.colors
+    var entries by remember { mutableStateOf(BankLedger.all(context)) }
+    var listening by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
+    var showAll by remember { mutableStateOf(false) }
+    LifecycleResumeEffect(Unit) {
+        entries = BankLedger.all(context)
+        listening = WhatsAppNameListener.enabled(context)
+        onPauseOrDispose { }
+    }
+    val open = entries.filter { it.state == BankEntry.OPEN }
+    val saved = remember(entries) { runCatching { PaymentStore(File(context.filesDir, PaymentStore.DIR_NAME)).list() }.getOrDefault(emptyList()) }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.card, MaterialTheme.shapes.large)
+            .border(1.dp, colors.divider, MaterialTheme.shapes.large)
+            .padding(12.dp)
+            .testTag("bank-ledger"),
+    ) {
+        Text(
+            stringResource(R.string.ledger_title, open.size, grouped(open.sumOf { it.cents } / 100)),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.text,
+        )
+        if (!listening) {
+            Text(stringResource(R.string.ledger_needs_listener), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            return@Column
+        }
+        if (open.isEmpty()) {
+            Text(stringResource(R.string.ledger_empty), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            return@Column
+        }
+        Spacer(Modifier.height(6.dp))
+        val shown = if (showAll) open else open.take(8)
+        shown.forEach { e ->
+            val day = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+            val match = saved.firstOrNull {
+                it.amountCents == e.cents && it.date == day.toLocalDate().toString() &&
+                    (it.provider == null || it.provider == e.provider) && it.direction != "OUTGOING"
+            }
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.text,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
+                }
+                Text(
+                    "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
+                        day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069" +
+                        (match?.let { m -> " · 📎 " + m.name + if (m.status == PaymentStatus.ARCHIVED) " ✓" else "" } ?: ""),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DONE); entries = BankLedger.all(context) }) {
+                        Text(stringResource(R.string.ledger_done))
+                    }
+                    OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {
+                        Text(stringResource(R.string.ledger_direct))
+                    }
+                }
+            }
+        }
+        if (open.size > shown.size) {
+            TextButton(onClick = { showAll = true }) { Text(stringResource(R.string.ledger_more, open.size - shown.size)) }
+        }
+    }
+}
+
+private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
+
+@Composable
+private fun providerName(p: String): String = stringResource(
+    when (p) {
+        "BANKILY" -> R.string.provider_bankily
+        "BIMBANK" -> R.string.provider_bimbank
+        "SEDAD" -> R.string.provider_sedad
+        "BCIPAY" -> R.string.provider_bcipay
+        "MASRVI" -> R.string.provider_masrvi
+        "CLICK" -> R.string.provider_click
+        else -> R.string.provider_other
+    },
+)
