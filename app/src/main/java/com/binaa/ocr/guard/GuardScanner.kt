@@ -15,6 +15,7 @@ import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.binaa.ocr.R
+import com.binaa.ocr.core.archive.PaymentStore
 import com.binaa.ocr.core.receipt.FieldStatus
 import com.binaa.ocr.core.receipt.Provider
 import com.binaa.ocr.core.receipt.ReceiptReader
@@ -70,7 +71,11 @@ class GuardScanner(private val context: Context) {
             for (row in rows) {
                 if (Thread.currentThread().isInterrupted) break
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
-                read(ocr, uri, row.source)?.let { receipts++; notifyReceipt(row.id, uri, it) }
+                read(ocr, uri, row.source)?.let {
+                    receipts++
+                    // نفس العملية محفوظة (للإدخال/الأرشيف) أو نُبّه عنها من قبل (صورة ثم لقطة لها): لا إشعار ثانٍ.
+                    if (!alreadyKnown(prefs, it)) notifyReceipt(row.id, uri, it, row.source)
+                }
                 // العلامة تتقدم بعد قراءة كل صورة: لا تُقرأ مرتين، ولا تضيع إن توقف التشغيل في الوسط.
                 val current = prefs.getLong(KEY_SINCE, 0L)
                 val done = if (row.added == current) prefs.getStringSet(KEY_DONE_IDS, emptySet()).orEmpty() + row.id.toString() else setOf(row.id.toString())
@@ -78,6 +83,28 @@ class GuardScanner(private val context: Context) {
             }
         }
         return save(prefs, Stats(System.currentTimeMillis(), images, rows.size, receipts, otherFolder))
+    }
+
+    /** مفتاح العملية: البنك + المبلغ + التاريخ. بلا مبلغ أو تاريخ ⇒ null (لا منع). */
+    private fun keyOf(r: ReceiptReading): String? {
+        val amount = (r.amount.value ?: r.amount.candidates.firstOrNull())?.cents ?: return null
+        val date = (r.date.value ?: r.date.candidates.firstOrNull())?.date ?: return null
+        val provider = (r.provider.value ?: r.provider.candidates.firstOrNull())?.name.orEmpty()
+        return "$provider|$amount|$date"
+    }
+
+    private fun alreadyKnown(prefs: android.content.SharedPreferences, r: ReceiptReading): Boolean {
+        val key = keyOf(r) ?: return false
+        val (provider, amount, date) = key.split("|")
+        val saved = runCatching { PaymentStore(java.io.File(context.filesDir, PaymentStore.DIR_NAME)).list() }.getOrDefault(emptyList())
+        if (saved.any { it.amountCents == amount.toLong() && it.date == date && (it.provider == null || provider.isEmpty() || it.provider == provider) }) return true
+        val now = System.currentTimeMillis() / 1000
+        // ما نُبّه عنه في آخر 7 أيام: "مفتاح@وقت"
+        val recent = prefs.getStringSet(KEY_NOTIFIED, emptySet()).orEmpty()
+            .filter { e -> e.substringAfterLast('@').toLongOrNull()?.let { now - it < 7 * 86_400 } == true }
+        if (recent.any { it.substringBeforeLast('@') == key }) return true
+        prefs.edit().putStringSet(KEY_NOTIFIED, (recent + "$key@$now").toSet()).apply()
+        return false
     }
 
     private fun save(prefs: android.content.SharedPreferences, s: Stats): Stats {
@@ -131,7 +158,7 @@ class GuardScanner(private val context: Context) {
         null
     }
 
-    private fun notifyReceipt(id: Long, uri: Uri, reading: ReceiptReading) {
+    private fun notifyReceipt(id: Long, uri: Uri, reading: ReceiptReading, source: Source) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -142,6 +169,8 @@ class GuardScanner(private val context: Context) {
             .setAction(Intent.ACTION_SEND)
             .setType("image/*")
             .putExtra(Intent.EXTRA_STREAM, uri)
+            // صورة واتساب وصلتك = وارد؛ لقطة شاشة أخذتها أنت لترسلها = صادر (قاعدة المالك).
+            .putExtra(EXTRA_DIRECTION, if (source == Source.WHATSAPP) "INCOMING" else "OUTGOING")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val pending = PendingIntent.getActivity(context, id.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
@@ -178,9 +207,12 @@ class GuardScanner(private val context: Context) {
     }
 
     companion object {
+        /** اتجاه الدفعة لمراجعة فُتحت من إشعار الحارس (الاسم لا يُقرأ من الصورة). */
+        const val EXTRA_DIRECTION = "com.binaa.ocr.GUARD_DIRECTION"
         private const val PREFS = "guard"
         private const val KEY_SINCE = "since"
         private const val KEY_DONE_IDS = "done_ids"
+        private const val KEY_NOTIFIED = "notified"
         private const val KEY_STAT_AT = "stat_at"
         private const val KEY_STAT_IMAGES = "stat_images"
         private const val KEY_STAT_MATCHED = "stat_matched"
