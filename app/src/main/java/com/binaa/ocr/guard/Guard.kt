@@ -21,6 +21,8 @@ import android.provider.MediaStore
 object Guard {
 
     const val JOB_ID = 4201
+    /** احتياط: فحص كل 15 دقيقة، إن لم يُنبّه Android المهمة عند وصول الصورة. */
+    const val PERIODIC_JOB_ID = 4202
 
     fun permitted(context: Context): Boolean =
         Build.VERSION.SDK_INT >= 33 &&
@@ -36,6 +38,16 @@ object Guard {
     fun scheduleIfMissing(context: Context) {
         if (!permitted(context)) return
         val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+        if (scheduler.getPendingJob(PERIODIC_JOB_ID) == null) {
+            runCatching {
+                scheduler.schedule(
+                    JobInfo.Builder(PERIODIC_JOB_ID, ComponentName(context, GuardJob::class.java))
+                        .setPeriodic(PERIODIC_MS)
+                        .setPersisted(true)
+                        .build(),
+                )
+            }
+        }
         if (scheduler.getPendingJob(JOB_ID) != null) return
         schedule(context)
     }
@@ -54,6 +66,7 @@ object Guard {
         runCatching { scheduler.schedule(job) }
     }
 
+    private const val PERIODIC_MS = 15 * 60_000L
     private const val UPDATE_DELAY_MS = 3_000L
     private const val MAX_DELAY_MS = 30_000L
 }

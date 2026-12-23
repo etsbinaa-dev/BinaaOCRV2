@@ -14,7 +14,8 @@ class GuardJob : JobService() {
         worker = thread(name = "binaa-guard") {
             runCatching { GuardScanner(applicationContext).scan() }
             jobFinished(params, false)
-            Guard.schedule(applicationContext)
+            // المهمة الدورية تعيد نفسها؛ مهمة «الصورة الجديدة» تُجدول من جديد.
+            if (params.jobId == Guard.JOB_ID) Guard.schedule(applicationContext)
         }
         return true
     }
@@ -22,7 +23,7 @@ class GuardJob : JobService() {
     override fun onStopJob(params: JobParameters): Boolean {
         worker?.interrupt()
         // أوقفه النظام قبل أن ينتهي: ما لم يُقرأ يُقرأ في التشغيل التالي (العلامة لا تتقدم قبل القراءة).
-        Guard.schedule(applicationContext)
-        return false
+        if (params.jobId == Guard.JOB_ID) Guard.schedule(applicationContext)
+        return params.jobId == Guard.PERIODIC_JOB_ID
     }
 }

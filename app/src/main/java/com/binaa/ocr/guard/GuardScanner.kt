@@ -33,10 +33,16 @@ class GuardScanner(private val context: Context) {
 
     private enum class Source { WHATSAPP, SCREENSHOT }
 
-    fun scan() {
+    /** نتيجة آخر فحص، تُعرض في بطاقة الحارس للتشخيص (أعداد ومجلد فقط، لا صور ولا نصوص). */
+    data class Stats(val at: Long, val images: Int, val matched: Int, val receipts: Int, val otherFolder: String?)
+
+    fun scan(): Stats {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val since = prefs.getLong(KEY_SINCE, 0L)
-        if (since <= 0L) { markBaseline(context); return }
+        if (since <= 0L) { markBaseline(context); return save(prefs, Stats(System.currentTimeMillis(), 0, 0, 0, null)) }
+        var images = 0
+        var otherFolder: String? = null
+        var receipts = 0
         val doneAtSince = prefs.getStringSet(KEY_DONE_IDS, emptySet()).orEmpty()
 
         data class Row(val id: Long, val added: Long, val source: Source)
@@ -51,23 +57,35 @@ class GuardScanner(private val context: Context) {
                 val id = c.getLong(0)
                 val added = c.getLong(1)
                 if (added == since && id.toString() in doneAtSince) continue
-                val source = sourceOf(c.getString(2).orEmpty()) ?: continue
+                images++
+                val path = c.getString(2).orEmpty()
+                val source = sourceOf(path)
+                if (source == null) { otherFolder = path; continue }
                 rows += Row(id, added, source)
             }
         }
-        if (rows.isEmpty()) return
+        if (rows.isEmpty()) return save(prefs, Stats(System.currentTimeMillis(), images, 0, 0, otherFolder))
 
         MlKitOcrAdapter().use { ocr ->
             for (row in rows) {
-                if (Thread.currentThread().isInterrupted) return
+                if (Thread.currentThread().isInterrupted) break
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
-                read(ocr, uri, row.source)?.let { notifyReceipt(row.id, uri, it) }
+                read(ocr, uri, row.source)?.let { receipts++; notifyReceipt(row.id, uri, it) }
                 // العلامة تتقدم بعد قراءة كل صورة: لا تُقرأ مرتين، ولا تضيع إن توقف التشغيل في الوسط.
                 val current = prefs.getLong(KEY_SINCE, 0L)
                 val done = if (row.added == current) prefs.getStringSet(KEY_DONE_IDS, emptySet()).orEmpty() + row.id.toString() else setOf(row.id.toString())
                 prefs.edit().putLong(KEY_SINCE, row.added).putStringSet(KEY_DONE_IDS, done).apply()
             }
         }
+        return save(prefs, Stats(System.currentTimeMillis(), images, rows.size, receipts, otherFolder))
+    }
+
+    private fun save(prefs: android.content.SharedPreferences, s: Stats): Stats {
+        prefs.edit()
+            .putLong(KEY_STAT_AT, s.at).putInt(KEY_STAT_IMAGES, s.images).putInt(KEY_STAT_MATCHED, s.matched)
+            .putInt(KEY_STAT_RECEIPTS, s.receipts).putString(KEY_STAT_OTHER, s.otherFolder)
+            .apply()
+        return s
     }
 
     private fun sourceOf(path: String): Source? {
@@ -163,6 +181,18 @@ class GuardScanner(private val context: Context) {
         private const val PREFS = "guard"
         private const val KEY_SINCE = "since"
         private const val KEY_DONE_IDS = "done_ids"
+        private const val KEY_STAT_AT = "stat_at"
+        private const val KEY_STAT_IMAGES = "stat_images"
+        private const val KEY_STAT_MATCHED = "stat_matched"
+        private const val KEY_STAT_RECEIPTS = "stat_receipts"
+        private const val KEY_STAT_OTHER = "stat_other"
+
+        /** آخر فحص (أو null قبل أي فحص). */
+        fun lastStats(context: Context): Stats? {
+            val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val at = p.getLong(KEY_STAT_AT, 0L).takeIf { it > 0 } ?: return null
+            return Stats(at, p.getInt(KEY_STAT_IMAGES, 0), p.getInt(KEY_STAT_MATCHED, 0), p.getInt(KEY_STAT_RECEIPTS, 0), p.getString(KEY_STAT_OTHER, null))
+        }
         private const val CHANNEL = "guard_receipts"
         private const val NOTIFICATION_BASE = 10_000
         private const val MAX_PER_RUN = 30

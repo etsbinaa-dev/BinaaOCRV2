@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.border
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,8 +44,12 @@ fun GuardCard() {
     val colors = Binaa.colors
     var on by remember { mutableStateOf(Guard.permitted(context)) }
     var asked by rememberSaveable { mutableStateOf(false) }
+    var stats by remember { mutableStateOf(GuardScanner.lastStats(context)) }
+    var scanning by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         on = Guard.permitted(context)
+        stats = GuardScanner.lastStats(context)
         if (on) Guard.start(context)
         onPauseOrDispose { }
     }
@@ -63,6 +72,29 @@ fun GuardCard() {
             on -> {
                 Text(stringResource(R.string.guard_on_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
                 Text(stringResource(R.string.guard_on_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                Spacer(Modifier.height(6.dp))
+                // تشخيص: آخر فحص (تلقائي أو يدوي) بالأعداد فقط.
+                Text(
+                    stats?.let {
+                        stringResource(R.string.guard_last_scan, timeOf(it.at), it.images, it.matched, it.receipts) +
+                            (it.otherFolder?.let { f -> "\n" + stringResource(R.string.guard_other_folder, f) } ?: "")
+                    } ?: stringResource(R.string.guard_no_scan_yet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                    modifier = Modifier.testTag("guard-stats"),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    enabled = !scanning,
+                    onClick = {
+                        scanning = true
+                        scope.launch {
+                            stats = withContext(Dispatchers.IO) { runCatching { GuardScanner(context).scan() }.getOrNull() } ?: GuardScanner.lastStats(context)
+                            scanning = false
+                        }
+                    },
+                    modifier = Modifier.testTag("guard-scan-now"),
+                ) { Text(stringResource(if (scanning) R.string.guard_scanning else R.string.guard_scan_now)) }
             }
             else -> {
                 Text(stringResource(R.string.guard_off_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
@@ -86,4 +118,9 @@ fun GuardCard() {
             }
         }
     }
+}
+
+private fun timeOf(ms: Long): String {
+    val t = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+    return "\u2066" + t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069"
 }

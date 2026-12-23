@@ -16,6 +16,11 @@
     <string name="guard_open_settings">فتح الإعدادات</string>
     <string name="guard_on_title">🛡 الحارس يعمل</string>
     <string name="guard_on_body">كل إيصال جديد في WhatsApp أو لقطة شاشة يصلك عنه إشعار «لم يُدخل». اضغطه للمراجعة والحفظ.</string>
+    <string name="guard_last_scan">آخر فحص %1$s: صور جديدة %2$d · من واتساب أو لقطات %3$d · إيصالات %4$d</string>
+    <string name="guard_other_folder">آخر صورة من مجلد آخر: %1$s</string>
+    <string name="guard_no_scan_yet">لم يُفحص شيء بعد.</string>
+    <string name="guard_scan_now">افحص الآن</string>
+    <string name="guard_scanning">نفحص…</string>
     <string name="guard_unsupported">الحارس يحتاج Android 13 أو أحدث.</string>
     <string name="guard_channel">إيصالات جديدة (الحارس)</string>
     <string name="guard_notification_title">💰 إيصال جديد — لم يُدخل</string>
