@@ -21,6 +21,7 @@
     <string name="guard_no_scan_yet">لم يُفحص شيء بعد.</string>
     <string name="guard_scan_now">افحص الآن</string>
     <string name="guard_scanning">نفحص…</string>
+    <string name="guard_name_hint">اكتب اسم الزبون: صورة الإيصال لا تحمل اسمه.</string>
     <string name="guard_unsupported">الحارس يحتاج Android 13 أو أحدث.</string>
     <string name="guard_channel">إيصالات جديدة (الحارس)</string>
     <string name="guard_notification_title">💰 إيصال جديد — لم يُدخل</string>

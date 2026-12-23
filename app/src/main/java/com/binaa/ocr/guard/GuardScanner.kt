@@ -74,7 +74,7 @@ class GuardScanner(private val context: Context) {
                 read(ocr, uri, row.source)?.let {
                     receipts++
                     // نفس العملية محفوظة (للإدخال/الأرشيف) أو نُبّه عنها من قبل (صورة ثم لقطة لها): لا إشعار ثانٍ.
-                    if (!alreadyKnown(prefs, it)) notifyReceipt(row.id, uri, it)
+                    if (!alreadyKnown(prefs, it)) notifyReceipt(row.id, uri, it, row.source)
                 }
                 // العلامة تتقدم بعد قراءة كل صورة: لا تُقرأ مرتين، ولا تضيع إن توقف التشغيل في الوسط.
                 val current = prefs.getLong(KEY_SINCE, 0L)
@@ -158,7 +158,7 @@ class GuardScanner(private val context: Context) {
         null
     }
 
-    private fun notifyReceipt(id: Long, uri: Uri, reading: ReceiptReading) {
+    private fun notifyReceipt(id: Long, uri: Uri, reading: ReceiptReading, source: Source) {
         if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
@@ -169,6 +169,8 @@ class GuardScanner(private val context: Context) {
             .setAction(Intent.ACTION_SEND)
             .setType("image/*")
             .putExtra(Intent.EXTRA_STREAM, uri)
+            // صورة واتساب وصلتك = وارد؛ لقطة شاشة أخذتها أنت لترسلها = صادر (قاعدة المالك).
+            .putExtra(EXTRA_DIRECTION, if (source == Source.WHATSAPP) "INCOMING" else "OUTGOING")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
         val pending = PendingIntent.getActivity(context, id.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
@@ -205,6 +207,8 @@ class GuardScanner(private val context: Context) {
     }
 
     companion object {
+        /** اتجاه الدفعة لمراجعة فُتحت من إشعار الحارس (الاسم لا يُقرأ من الصورة). */
+        const val EXTRA_DIRECTION = "com.binaa.ocr.GUARD_DIRECTION"
         private const val PREFS = "guard"
         private const val KEY_SINCE = "since"
         private const val KEY_DONE_IDS = "done_ids"

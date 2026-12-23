@@ -69,6 +69,8 @@ class IntakeActivity : ComponentActivity() {
         }
         // بعض التطبيقات تضع الصور في ClipData أيضًا (أو فيه فقط): نعدّ كل صورة مميزة مرة واحدة.
         val fromClip = intent.clipData?.let { clip -> (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri } }.orEmpty()
-        return ShareRequest(action, (fromExtras + fromClip).distinct())
+        // من إشعار الحارس: الاتجاه معروف، والاسم لا يُقرأ من صورة الإيصال الأصلية.
+        val guard = intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_DIRECTION)?.takeIf { it == "INCOMING" || it == "OUTGOING" }
+        return ShareRequest(action, (fromExtras + fromClip).distinct(), guard)
     }
 }
