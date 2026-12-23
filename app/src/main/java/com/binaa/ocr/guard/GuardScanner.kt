@@ -88,17 +88,21 @@ class GuardScanner(private val context: Context) {
         return save(prefs, Stats(System.currentTimeMillis(), images, rows.size, receipts, otherFolder))
     }
 
-    /** مفتاح العملية: البنك + المبلغ + التاريخ. بلا مبلغ أو تاريخ ⇒ null (لا منع). */
+    /**
+     * مفتاح العملية: البنك + المبلغ + التاريخ + الوقت (HH:MM). الوقت يفرّق بين دفعتين بنفس المبلغ في اليوم نفسه
+     * (زبونان دفعا 20,000 بنكيلي)، فلا تُخفى دفعة حقيقية. بلا مبلغ أو تاريخ ⇒ null (لا منع).
+     */
     private fun keyOf(r: ReceiptReading): String? {
         val amount = (r.amount.value ?: r.amount.candidates.firstOrNull())?.cents ?: return null
         val date = (r.date.value ?: r.date.candidates.firstOrNull())?.date ?: return null
         val provider = (r.provider.value ?: r.provider.candidates.firstOrNull())?.name.orEmpty()
-        return "$provider|$amount|$date"
+        val time = (r.date.value ?: r.date.candidates.firstOrNull())?.time
+            ?.let { t -> t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') }.orEmpty()
+        return "$provider|$amount|$date|$time"
     }
 
     private fun alreadyKnown(prefs: android.content.SharedPreferences, r: ReceiptReading): Boolean {
         val key = keyOf(r) ?: return false
-        val (provider, amount, date) = key.split("|")
         if (isSaved(context, key)) return true
         val now = System.currentTimeMillis() / 1000
         // ما نُبّه عنه في آخر 7 أيام: "مفتاح@وقت"
@@ -243,9 +247,17 @@ class GuardScanner(private val context: Context) {
 
         /** العملية (البنك|المبلغ|التاريخ) محفوظة في «للإدخال» أو «الأرشيف». */
         private fun isSaved(context: Context, key: String): Boolean {
-            val (provider, amount, date) = key.split("|")
+            val parts = key.split("|")
+            val provider = parts[0]
+            val amount = parts[1].toLong()
+            val date = parts[2]
+            val time = parts.getOrNull(3).orEmpty()
             val saved = runCatching { PaymentStore(java.io.File(context.filesDir, PaymentStore.DIR_NAME)).list() }.getOrDefault(emptyList())
-            return saved.any { it.amountCents == amount.toLong() && it.date == date && (it.provider == null || provider.isEmpty() || it.provider == provider) }
+            // الوقت يجب أن يطابق (أو يغيب في الاثنين): الشك يعني إشعارًا مكررًا، لا دفعة مخفية.
+            return saved.any {
+                it.amountCents == amount && it.date == date && (it.time ?: "") == time &&
+                    (it.provider == null || provider.isEmpty() || it.provider == provider)
+            }
         }
 
         private const val KEY_REMINDED_DAY = "reminded_day"
