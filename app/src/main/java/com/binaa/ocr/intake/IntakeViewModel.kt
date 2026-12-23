@@ -82,7 +82,7 @@ data class PaymentDraft(
 }
 
 /** مشاركة كما وصلت من Android، قبل أي قرار. */
-data class ShareRequest(val action: ShareAction, val uris: List<Uri>, val guardDirection: String? = null)
+data class ShareRequest(val action: ShareAction, val uris: List<Uri>, val guardDirection: String? = null, val guardName: String? = null)
 
 data class IntakeUiState(
     val phase: IntakePhase = IntakePhase.IDLE,
@@ -106,6 +106,8 @@ data class IntakeUiState(
     val duplicate: PaymentStore.Duplicate? = null,
     /** فُتحت من إشعار «الحارس»: الاسم يكتبه المستخدم، والاتجاه من نوع الصورة. */
     val fromGuard: Boolean = false,
+    /** الاسم جاء من إشعار WhatsApp (للتلميح: «راجعه»). */
+    val guardNamed: Boolean = false,
 )
 
 class IntakeViewModel(app: Application) : AndroidViewModel(app) {
@@ -218,8 +220,8 @@ class IntakeViewModel(app: Application) : AndroidViewModel(app) {
                             if (guard != null) GUARD_HEADER to emptyList<String>() else withContext(Dispatchers.Default) { readHeader(result.image.file, bitmap) }
                         _state.update { if (it.image == result.image) it.copy(header = HeaderUi.Done(header, headerRows)) else it }
                         val (receipt, rows) = withContext(Dispatchers.Default) { readReceipt(bitmap, header) }
-                        val draft = draftOf(header, receipt).let { d -> if (guard != null) d.copy(direction = guard) else d }
-                        _state.update { if (it.image == result.image) it.copy(receipt = ReceiptUi.Done(receipt, rows), draft = draft, duplicate = duplicateOf(draft), fromGuard = guard != null) else it }
+                        val draft = draftOf(header, receipt).let { d -> if (guard != null) d.copy(direction = guard, name = request.guardName ?: d.name) else d }
+                        _state.update { if (it.image == result.image) it.copy(receipt = ReceiptUi.Done(receipt, rows), draft = draft, duplicate = duplicateOf(draft), fromGuard = guard != null, guardNamed = request.guardName != null) else it }
                     } finally {
                         bitmap?.recycle()
                     }

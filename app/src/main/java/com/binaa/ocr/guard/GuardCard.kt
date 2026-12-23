@@ -46,10 +46,12 @@ fun GuardCard() {
     var asked by rememberSaveable { mutableStateOf(false) }
     var stats by remember { mutableStateOf(GuardScanner.lastStats(context)) }
     var scanning by remember { mutableStateOf(false) }
+    var names by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         on = Guard.permitted(context)
         stats = GuardScanner.lastStats(context)
+        names = WhatsAppNameListener.enabled(context)
         if (on) Guard.start(context)
         onPauseOrDispose { }
     }
@@ -72,6 +74,16 @@ fun GuardCard() {
             on -> {
                 Text(stringResource(R.string.guard_on_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
                 Text(stringResource(R.string.guard_on_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                Spacer(Modifier.height(6.dp))
+                if (!names) {
+                    // أسماء المرسلين من إشعارات WhatsApp (اختياري).
+                    Text(stringResource(R.string.guard_names_off), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                    OutlinedButton(onClick = {
+                        context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }, modifier = Modifier.testTag("guard-names")) { Text(stringResource(R.string.guard_names_enable)) }
+                } else {
+                    Text(stringResource(R.string.guard_names_on), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                }
                 Spacer(Modifier.height(6.dp))
                 // تشخيص: آخر فحص (تلقائي أو يدوي) بالأعداد فقط.
                 Text(

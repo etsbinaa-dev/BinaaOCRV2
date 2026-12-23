@@ -13,6 +13,7 @@ class GuardJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         worker = thread(name = "binaa-guard") {
             runCatching { GuardScanner(applicationContext).scan() }
+            runCatching { GuardScanner.eveningReminder(applicationContext) }
             jobFinished(params, false)
             // المهمة الدورية تعيد نفسها؛ مهمة «الصورة الجديدة» تُجدول من جديد.
             if (params.jobId == Guard.JOB_ID) Guard.schedule(applicationContext)

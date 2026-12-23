@@ -204,7 +204,7 @@ private fun Received(state: IntakeUiState, onEdit: ((PaymentDraft) -> PaymentDra
         val draft = state.draft
         val header = state.header
         if (draft != null && header is HeaderUi.Done) {
-            ReviewForm(draft, header, onEdit, state.fromGuard)
+            ReviewForm(draft, header, onEdit, state.fromGuard, state.guardNamed)
             ReadingDetails(header.rows + ((state.receipt as? ReceiptUi.Done)?.rows ?: emptyList()))
         } else {
             state.header?.let { HeaderSection(it) }
@@ -273,10 +273,10 @@ private fun HeaderSection(header: HeaderUi) {
  * «غير موجود» يبقى فارغًا ليكتبه المستخدم. لا شيء يُختار تلقائيًا.
  */
 @Composable
-private fun ReviewForm(draft: PaymentDraft, header: HeaderUi.Done, onEdit: ((PaymentDraft) -> PaymentDraft) -> Unit, fromGuard: Boolean = false) {
+private fun ReviewForm(draft: PaymentDraft, header: HeaderUi.Done, onEdit: ((PaymentDraft) -> PaymentDraft) -> Unit, fromGuard: Boolean = false, guardNamed: Boolean = false) {
     val colors = Binaa.colors
     val ltr = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr)
-    val nameHint: Int? = if (fromGuard) R.string.guard_name_hint else when (header.result.reason) {
+    val nameHint: Int? = if (fromGuard) (if (guardNamed) R.string.guard_name_from_whatsapp else R.string.guard_name_hint) else when (header.result.reason) {
         NameReason.NAME_UNREADABLE -> R.string.header_reason_unreadable
         NameReason.SENT_BY_YOU -> R.string.header_reason_sent_by_you
         NameReason.HEADER_NOT_DETECTED -> R.string.header_reason_not_detected
