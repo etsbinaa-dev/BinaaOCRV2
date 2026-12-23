@@ -3,11 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        لا يطلب Binaa OCR V2 أي صلاحية سوى POST_NOTIFICATIONS (رقم الدفعات على الأيقونة).
+        صلاحيات Binaa OCR V2: POST_NOTIFICATIONS (رقم الدفعات على الأيقونة وإشعار «إيصال جديد»)،
+        وREAD_MEDIA_IMAGES + RECEIVE_BOOT_COMPLETED لـ«الحارس» فقط (قرار المالك: يلتقط إيصالات WhatsApp وحده
+        بلا مشاركة يدوية، ولا يعمل قبل أن يمنح المالك إذن الصور بنفسه).
         - لا INTERNET: كل المعالجة على الهاتف.
-        - لا READ_MEDIA_IMAGES ولا READ_EXTERNAL_STORAGE ولا منتقي صور: المدخل الوحيد لقطة شاشة
-          تُشارَك من WhatsApp، وتصل عبر URI بإذن قراءة مؤقت للصورة وحدها.
-        CI يرفض أي APK إصدار تظهر فيه صلاحية من هذه (حتى لو أضافتها مكتبة).
+        - لا READ_EXTERNAL_STORAGE ولا منتقي صور.
+        CI يرفض أي APK إصدار تظهر فيه صلاحية ممنوعة (حتى لو أضافتها مكتبة).
     -->
 
     <!--
@@ -19,6 +20,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- إشعار صامت واحد بعدد الدفعات «للإدخال»: هو ما يُظهر الرقم على أيقونة التطبيق. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- «الحارس»: قراءة صور WhatsApp الواردة ولقطات الشاشة الجديدة (على الهاتف فقط)، وإعادة جدولته بعد إعادة التشغيل. -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!--
         أيقونات تطبيقات الدفع المثبّتة على الهاتف (Bankily، Sedad…) تُعرض على بطاقات الدفعات: يكفي أن يرى التطبيق
@@ -86,6 +90,21 @@
                 <data android:mimeType="image/*" />
             </intent-filter>
         </activity>
+
+        <!-- «الحارس»: مهمة تنتظر أي صورة جديدة في المعرض (JobScheduler)، وتعيد جدولتها بعد إعادة التشغيل. -->
+        <service
+            android:name=".guard.GuardJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".guard.GuardBootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
     </application>
 

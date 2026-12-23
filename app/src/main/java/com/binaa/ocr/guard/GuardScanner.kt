@@ -1,0 +1,179 @@
+package com.binaa.ocr.guard
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.ContentUris
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.MediaStore
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.binaa.ocr.R
+import com.binaa.ocr.core.receipt.FieldStatus
+import com.binaa.ocr.core.receipt.Provider
+import com.binaa.ocr.core.receipt.ReceiptReader
+import com.binaa.ocr.core.receipt.ReceiptReading
+import com.binaa.ocr.intake.IntakeActivity
+import com.binaa.ocr.ocr.MlKitOcrAdapter
+
+/**
+ * يقرأ الصور التي أُضيفت إلى المعرض منذ آخر مرة، من مجلدين فقط:
+ * - صور WhatsApp الواردة (لا «Sent»: ما أرسله المالك نفسه لا يدخل المعرض أصلًا).
+ * - لقطات الشاشة.
+ * إن كانت إيصال دفع معروفًا (تطبيق معروف ومبلغ): إشعار «إيصال جديد — لم يُدخل». غير ذلك يُتجاهل بلا أثر.
+ * لا نسخ للصورة، ولا سجلات، ولا نص يُحفظ: فقط علامة «آخر صورة قُرئت».
+ */
+class GuardScanner(private val context: Context) {
+
+    private enum class Source { WHATSAPP, SCREENSHOT }
+
+    fun scan() {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val since = prefs.getLong(KEY_SINCE, 0L)
+        if (since <= 0L) { markBaseline(context); return }
+        val doneAtSince = prefs.getStringSet(KEY_DONE_IDS, emptySet()).orEmpty()
+
+        data class Row(val id: Long, val added: Long, val source: Source)
+        val rows = mutableListOf<Row>()
+        val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DATE_ADDED, MediaStore.Images.Media.RELATIVE_PATH)
+        context.contentResolver.query(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection,
+            "${MediaStore.Images.Media.DATE_ADDED} >= ?", arrayOf(since.toString()),
+            "${MediaStore.Images.Media.DATE_ADDED} ASC",
+        )?.use { c ->
+            while (c.moveToNext() && rows.size < MAX_PER_RUN) {
+                val id = c.getLong(0)
+                val added = c.getLong(1)
+                if (added == since && id.toString() in doneAtSince) continue
+                val source = sourceOf(c.getString(2).orEmpty()) ?: continue
+                rows += Row(id, added, source)
+            }
+        }
+        if (rows.isEmpty()) return
+
+        MlKitOcrAdapter().use { ocr ->
+            for (row in rows) {
+                if (Thread.currentThread().isInterrupted) return
+                val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
+                read(ocr, uri, row.source)?.let { notifyReceipt(row.id, uri, it) }
+                // العلامة تتقدم بعد قراءة كل صورة: لا تُقرأ مرتين، ولا تضيع إن توقف التشغيل في الوسط.
+                val current = prefs.getLong(KEY_SINCE, 0L)
+                val done = if (row.added == current) prefs.getStringSet(KEY_DONE_IDS, emptySet()).orEmpty() + row.id.toString() else setOf(row.id.toString())
+                prefs.edit().putLong(KEY_SINCE, row.added).putStringSet(KEY_DONE_IDS, done).apply()
+            }
+        }
+    }
+
+    private fun sourceOf(path: String): Source? {
+        val p = path.lowercase()
+        return when {
+            "whatsapp" in p && "images" in p && "/sent" !in p && "private" !in p -> Source.WHATSAPP
+            "screenshots" in p -> Source.SCREENSHOT
+            else -> null
+        }
+    }
+
+    /** إيصال معروف (تطبيق + مبلغ، ولو غير مؤكد) أو null. أي فشل = ليس إيصالًا. */
+    private fun read(ocr: MlKitOcrAdapter, uri: Uri, source: Source): ReceiptReading? {
+        val bitmap = decode(uri) ?: return null
+        return try {
+            val document = ocr.read(bitmap)
+            // لقطة الشاشة قد تحمل رأس WhatsApp (فيه تاريخ الرسالة): يُتجاهل أعلاها كما في الاستلام.
+            val top = if (source == Source.SCREENSHOT) (bitmap.height * HEADER_FALLBACK).toInt() else 0
+            ReceiptReader.read(document, top).takeIf {
+                it.provider.status != FieldStatus.NOT_FOUND && it.amount.status != FieldStatus.NOT_FOUND
+            }
+        } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            null
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun decode(uri: Uri): Bitmap? = try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) null else {
+            var sample = 1
+            while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_SIDE) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample; inPreferredConfig = Bitmap.Config.ARGB_8888; inScaled = false }
+            context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) }
+        }
+    } catch (e: Exception) {
+        null
+    } catch (e: OutOfMemoryError) {
+        null
+    }
+
+    private fun notifyReceipt(id: Long, uri: Uri, reading: ReceiptReading) {
+        if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL, context.getString(R.string.guard_channel), NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        // الضغط = نفس المراجعة التي تبدأ بالمشاركة اليدوية، على الصورة نفسها.
+        val open = Intent(context, IntakeActivity::class.java)
+            .setAction(Intent.ACTION_SEND)
+            .setType("image/*")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val pending = PendingIntent.getActivity(context, id.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(context.getString(R.string.guard_notification_title))
+            .setContentText(summary(reading))
+            .setAutoCancel(true)
+            .setContentIntent(pending)
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_BASE + (id % 100_000).toInt(), n) }
+    }
+
+    private fun summary(r: ReceiptReading): String {
+        val provider = r.provider.value ?: r.provider.candidates.firstOrNull()
+        val amount = r.amount.value ?: r.amount.candidates.firstOrNull()
+        val date = r.date.value ?: r.date.candidates.firstOrNull()
+        val uncertain = r.amount.status != FieldStatus.FOUND
+        return buildList {
+            provider?.let { add(context.getString(providerRes(it))) }
+            amount?.let { a -> add((if (uncertain) "؟ " else "") + "\u2066" + grouped(a.cents / 100) + " MRU\u2069") }
+            date?.let { d -> add("\u2066" + d.date.dayOfMonth.toString().padStart(2, '0') + "/" + d.date.monthValue.toString().padStart(2, '0') + (d.time?.let { t -> " " + t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') } ?: "") + "\u2069") }
+        }.joinToString(" · ")
+    }
+
+    private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
+
+    private fun providerRes(p: Provider) = when (p) {
+        Provider.BANKILY -> R.string.provider_bankily
+        Provider.BIMBANK -> R.string.provider_bimbank
+        Provider.SEDAD -> R.string.provider_sedad
+        Provider.BCIPAY -> R.string.provider_bcipay
+        Provider.MASRVI -> R.string.provider_masrvi
+        Provider.CLICK -> R.string.provider_click
+    }
+
+    companion object {
+        private const val PREFS = "guard"
+        private const val KEY_SINCE = "since"
+        private const val KEY_DONE_IDS = "done_ids"
+        private const val CHANNEL = "guard_receipts"
+        private const val NOTIFICATION_BASE = 10_000
+        private const val MAX_PER_RUN = 30
+        private const val MAX_SIDE = 2_600
+        private const val HEADER_FALLBACK = 0.09
+
+        /** «من الآن»: الصور القديمة في المعرض لا تُقرأ. */
+        fun markBaseline(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getLong(KEY_SINCE, 0L) > 0L) return
+            prefs.edit().putLong(KEY_SINCE, System.currentTimeMillis() / 1000).putStringSet(KEY_DONE_IDS, emptySet()).apply()
+        }
+    }
+}

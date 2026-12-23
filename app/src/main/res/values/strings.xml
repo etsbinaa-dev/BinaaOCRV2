@@ -8,6 +8,18 @@
     <string name="home_version_badge">V2</string>
     <string name="home_empty">ستظهر هنا عملياتك بعد أول مشاركة.</string>
 
+    <!-- الحارس: يلتقط إيصالات WhatsApp وحده -->
+    <string name="guard_off_title">🛡 الحارس متوقف</string>
+    <string name="guard_off_body">شغّله ليقرأ وحده إيصالات الدفع التي تصلك في WhatsApp (ولقطات الشاشة)، وينبّهك بإشعار. كل شيء على الهاتف، بلا إنترنت.</string>
+    <string name="guard_start">تشغيل الحارس</string>
+    <string name="guard_need_all">يحتاج الحارس إذن «الصور» كاملًا: في الإعدادات اختر «الأذونات» ← «الصور والفيديو» ← «السماح بالكل».</string>
+    <string name="guard_open_settings">فتح الإعدادات</string>
+    <string name="guard_on_title">🛡 الحارس يعمل</string>
+    <string name="guard_on_body">كل إيصال جديد في WhatsApp أو لقطة شاشة يصلك عنه إشعار «لم يُدخل». اضغطه للمراجعة والحفظ.</string>
+    <string name="guard_unsupported">الحارس يحتاج Android 13 أو أحدث.</string>
+    <string name="guard_channel">إيصالات جديدة (الحارس)</string>
+    <string name="guard_notification_title">💰 إيصال جديد — لم يُدخل</string>
+
     <!-- بطاقة الإرشاد: المدخل الوحيد هو المشاركة من WhatsApp -->
     <string name="guide_title">كيف أقرأ إيصالًا؟</string>
     <string name="guide_step_1">افتح صورة الإيصال في WhatsApp.</string>

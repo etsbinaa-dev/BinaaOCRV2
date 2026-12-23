@@ -11,5 +11,7 @@ class BinaaApp : Application() {
         thread(name = "intake-cleanup", isDaemon = true) {
             IntakeStore(filesDir, contentResolver).deleteExpired(System.currentTimeMillis())
         }
+        // «الحارس» (إن منح المالك إذن الصور): مهمته تبقى مجدولة. لا يلمس مهمة قائمة.
+        com.binaa.ocr.guard.Guard.scheduleIfMissing(this)
     }
 }

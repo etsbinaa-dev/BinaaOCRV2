@@ -29,7 +29,7 @@ done
 
 # ---- الصلاحيات
 "$AAPT2" dump permissions "$APK" | tee ci-output/apk-permissions.txt
-FORBIDDEN='android.permission.(INTERNET|ACCESS_NETWORK_STATE|READ_MEDIA_IMAGES|READ_MEDIA_VIDEO|READ_MEDIA_VISUAL_USER_SELECTED|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|CAMERA|QUERY_ALL_PACKAGES)'
+FORBIDDEN='android.permission.(INTERNET|ACCESS_NETWORK_STATE|READ_MEDIA_VIDEO|READ_MEDIA_VISUAL_USER_SELECTED|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|MANAGE_EXTERNAL_STORAGE|CAMERA|QUERY_ALL_PACKAGES)'
 if grep -E "$FORBIDDEN" ci-output/apk-permissions.txt; then echo "::error::Forbidden permission in release APK"; fail=1; fi
 
 # ---- لا منتقي صور ولا Corpus داخل الكود النهائي (بعد R8)
