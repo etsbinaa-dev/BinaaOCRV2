@@ -27,6 +27,7 @@ class MainActivity : ComponentActivity() {
             registerForActivityResult(ActivityResultContracts.RequestPermission()) { viewModel.refresh() }
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        handleLink(intent)
         enableEdgeToEdge()
         setContent {
             BinaaTheme {
@@ -44,6 +45,19 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        handleLink(intent)
+    }
+
+    /** 🔗 binaaocr://link?t=<رمز>&u=<عنوان تطبيق بناء>: يربط «دفتر البنوك» بتطبيق بناء. */
+    private fun handleLink(intent: android.content.Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "binaaocr" || uri.host != "link") return
+        val ok = com.binaa.ocr.guard.BankSync.link(this, uri.getQueryParameter("t").orEmpty(), uri.getQueryParameter("u").orEmpty())
+        android.widget.Toast.makeText(this, getString(if (ok) R.string.link_ok else R.string.link_bad), android.widget.Toast.LENGTH_LONG).show()
     }
 
     /** دفعة حُفظت من المشاركة أثناء غياب الشاشة: تظهر عند العودة. */

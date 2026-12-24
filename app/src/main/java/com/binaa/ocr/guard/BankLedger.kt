@@ -14,13 +14,14 @@ data class BankEntry(
     val name: String?,
     val phone: String?,
     val ref: String?,
-    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر. */
+    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا). */
     val state: String = OPEN,
 ) {
     companion object {
         const val OPEN = "OPEN"
         const val DONE = "DONE"
         const val DIRECT = "DIRECT"
+        const val MATCHED = "MATCHED"
     }
 }
 

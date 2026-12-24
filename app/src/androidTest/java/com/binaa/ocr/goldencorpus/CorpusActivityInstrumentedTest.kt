@@ -102,7 +102,7 @@ class CorpusActivityInstrumentedTest {
         // سوى الإشعارات: إشعار صامت واحد يحمل عدد الدفعات «للإدخال» على أيقونة التطبيق.
         assertEquals(PackageManager.PERMISSION_DENIED, pm.checkPermission(Manifest.permission.DUMP, context.packageName))
         val requested = pm.getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty()
-        assertTrue("unexpected permissions: ${requested.toList()}", requested.none { it.startsWith("android.permission.") && it !in setOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.RECEIVE_BOOT_COMPLETED, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED") })
+        assertTrue("unexpected permissions: ${requested.toList()}", requested.none { it.startsWith("android.permission.") && it !in setOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.RECEIVE_BOOT_COMPLETED, Manifest.permission.INTERNET, "android.permission.READ_MEDIA_VISUAL_USER_SELECTED") })
     }
 
     // ------------------------------------------------------------------ أدوات

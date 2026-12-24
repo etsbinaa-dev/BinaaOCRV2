@@ -14,6 +14,7 @@ class GuardJob : JobService() {
         worker = thread(name = "binaa-guard") {
             runCatching { GuardScanner(applicationContext).scan() }
             runCatching { GuardScanner.eveningReminder(applicationContext) }
+            runCatching { BankSync.sync(applicationContext) } // ما فات (بلا شبكة) وما طابق
             jobFinished(params, false)
             // المهمة الدورية تعيد نفسها؛ مهمة «الصورة الجديدة» تُجدول من جديد.
             if (params.jobId == Guard.JOB_ID) Guard.schedule(applicationContext)

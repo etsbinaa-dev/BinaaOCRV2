@@ -47,7 +47,7 @@ adb shell rm -rf "$REPORTS" || true
 # Android 14+ يضيف READ_MEDIA_VISUAL_USER_SELECTED وحده عند التثبيت مع READ_MEDIA_IMAGES (ليس في الـAPK؛ فحص الإصدار يبقى يمنعه).
 requested=$(adb shell dumpsys package "$APP" | sed -n '/requested permissions:/,/install permissions:/p')
 probe "== debug app requested permissions:"; probe "$requested"
-if grep 'android\.permission\.' <<<"$requested" | grep -vEq 'android\.permission\.(POST_NOTIFICATIONS|READ_MEDIA_IMAGES|READ_MEDIA_VISUAL_USER_SELECTED|RECEIVE_BOOT_COMPLETED)'; then
+if grep 'android\.permission\.' <<<"$requested" | grep -vEq 'android\.permission\.(POST_NOTIFICATIONS|READ_MEDIA_IMAGES|READ_MEDIA_VISUAL_USER_SELECTED|RECEIVE_BOOT_COMPLETED|INTERNET)'; then
   echo "::error::The debug app requests an Android permission"; probe_fail=1
 fi
 if [ "$probe_fail" -eq 0 ]; then probe "CorpusActivity access probe OK."; else probe "CorpusActivity access probe FAILED."; fi

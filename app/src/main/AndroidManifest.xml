@@ -6,7 +6,8 @@
         صلاحيات Binaa OCR V2: POST_NOTIFICATIONS (رقم الدفعات على الأيقونة وإشعار «إيصال جديد»)،
         وREAD_MEDIA_IMAGES + RECEIVE_BOOT_COMPLETED لـ«الحارس» فقط (قرار المالك: يلتقط إيصالات WhatsApp وحده
         بلا مشاركة يدوية، ولا يعمل قبل أن يمنح المالك إذن الصور بنفسه).
-        - لا INTERNET: كل المعالجة على الهاتف.
+        - INTERNET لإرسال «دفتر البنوك» فقط إلى تطبيق بناء (قرار المالك 24/12): البنك والمبلغ والمرسل والوقت، بلا صور.
+          قراءة الصور والإيصالات تبقى على الهاتف كلها.
         - لا READ_EXTERNAL_STORAGE ولا منتقي صور.
         CI يرفض أي APK إصدار تظهر فيه صلاحية ممنوعة (حتى لو أضافتها مكتبة).
     -->
@@ -16,7 +17,7 @@
         وقد ثبت ذلك في CI على APK الإصدار. نحذفهما: النموذج مضمّن في التطبيق ويعمل بلا شبكة،
         وبدونهما لا يستطيع ذلك المكوّن إرسال أي شيء.
     -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- إشعار صامت واحد بعدد الدفعات «للإدخال»: هو ما يُظهر الرقم على أيقونة التطبيق. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -64,6 +65,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="binaaocr" android:host="open" />
+                <!-- 🔗 الربط بتطبيق بناء: binaaocr://link?t=<رمز>&u=<عنوان التطبيق> -->
+                <data android:scheme="binaaocr" android:host="link" />
             </intent-filter>
         </activity>
 
