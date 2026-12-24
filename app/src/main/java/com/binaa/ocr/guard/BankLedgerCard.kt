@@ -45,8 +45,11 @@ fun BankLedgerCard() {
     var entries by remember { mutableStateOf(BankLedger.all(context)) }
     var listening by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
     var showAll by remember { mutableStateOf(false) }
+    var synced by remember { mutableStateOf(BankSync.status(context)) }
     LifecycleResumeEffect(Unit) {
+        BankSync.syncAsync(context)
         entries = BankLedger.all(context)
+        synced = BankSync.status(context)
         listening = WhatsAppNameListener.enabled(context)
         onPauseOrDispose { }
     }
@@ -64,6 +67,17 @@ fun BankLedgerCard() {
             stringResource(R.string.ledger_title, open.size, grouped(open.sumOf { it.cents } / 100)),
             style = MaterialTheme.typography.titleMedium,
             color = colors.text,
+        )
+        // 🔗 الربط بتطبيق بناء: ما طابق فاتورة بنك يُغلق هنا وحده
+        Text(
+            when {
+                !BankSync.linked(context) -> stringResource(R.string.ledger_sync_off)
+                synced.second != null -> stringResource(R.string.ledger_sync_error, synced.second!!)
+                synced.first > 0 -> stringResource(R.string.ledger_sync_on, timeText(synced.first))
+                else -> stringResource(R.string.ledger_sync_pending)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
         )
         if (!listening) {
             Text(stringResource(R.string.ledger_needs_listener), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
@@ -128,3 +142,8 @@ private fun providerName(p: String): String = stringResource(
         else -> R.string.provider_other
     },
 )
+
+private fun timeText(ms: Long): String {
+    val t = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+    return "\u2066" + t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069"
+}

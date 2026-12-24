@@ -33,7 +33,10 @@ class WhatsAppNameListener : NotificationListenerService() {
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
-            BankLedger.parse(sbn.packageName, title, text, sbn.postTime)?.let { BankLedger.add(context, it) }
+            BankLedger.parse(sbn.packageName, title, text, sbn.postTime)?.let {
+                BankLedger.add(context, it)
+                BankSync.syncAsync(context) // إلى تطبيق بناء فورًا (إن كان مربوطًا)
+            }
         }
 
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
