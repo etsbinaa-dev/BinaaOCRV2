@@ -33,7 +33,10 @@ class WhatsAppNameListener : NotificationListenerService() {
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
-            BankLedger.parse(sbn.packageName, title, text, sbn.postTime)?.let {
+            val entry = BankLedger.parse(sbn.packageName, title, text, sbn.postTime)
+            // 🔍 لم يُفهم: يُحفظ نصه في «إشعارات بنوك لم تُفهم» لتُضاف صيغته.
+            if (entry == null) runCatching { BankUnparsedLog.add(context, UnparsedNotice(sbn.postTime, sbn.packageName, title, text)) }
+            entry?.let {
                 BankLedger.add(context, it)
                 runCatching { BankLedger.autoCloseSaved(context) } // 🛒 إيصاله محفوظ (خلال ساعة) ⇒ بيع مباشر يُغلق وحده
                 // 🛒 إيصال نبّه عنه الحارس قبل هذا الإشعار ⇒ يُغلق ويُسحب إشعار الحارس.
