@@ -111,7 +111,7 @@ class GuardScanner(private val context: Context) {
         val provider = (r.provider.value ?: r.provider.candidates.firstOrNull())?.name ?: return null
         val cents = r.amount.value?.cents ?: return null // مبلغ مؤكد فقط: الشك يبقى بإشعار
         val d = r.date.value ?: r.date.candidates.firstOrNull()
-        val at = d?.time?.let { t -> runCatching { d.date.atTime(t).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull() } ?: addedMs
+        val at = d?.let { pd -> pd.time?.let { t -> runCatching { pd.date.atTime(t).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull() } } ?: addedMs
         return Triple(provider, cents, at)
     }
 
