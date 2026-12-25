@@ -43,6 +43,7 @@ object BankLedger {
     private const val FILE = "bank_ledger.json"
     private const val SETTLED = "bank_ledger_settled"
     private const val AUTO_SEEN = "auto_seen"
+    private const val GUARD_RECEIPTS = "guard_receipts"
     const val AUTO_WINDOW_MS = 60L * 60_000L
     private const val KEEP_MS = 30L * 86_400_000L
 
@@ -159,6 +160,55 @@ object BankLedger {
         prefs.edit().putStringSet(AUTO_SEEN, seen + matches.keys).apply()
         return matches.values.map { it.id }
     }
+
+    /** أقرب سطر مفتوح لبيع مباشر: نفس البنك والمبلغ، والفرق ساعة على الأكثر، ولم يُعد فتحه بيدك. */
+    fun directMatch(entries: List<BankEntry>, provider: String, cents: Long, at: Long, seen: Set<String> = emptySet(), windowMs: Long = AUTO_WINDOW_MS): BankEntry? =
+        entries.filter { it.state == BankEntry.OPEN && it.id !in seen && it.provider == provider && it.cents == cents && abs(it.at - at) <= windowMs }
+            .minByOrNull { abs(it.at - at) }
+
+    /**
+     * إيصال قرأه الحارس (صورة واتساب) يطابق سطرًا مفتوحًا ⇒ بيع مباشر: يُغلق السطر (AUTO) بلا إشعار.
+     * @return true إن أُغلق سطر (فلا حاجة لإشعار الحارس).
+     */
+    @Synchronized
+    fun closeDirect(context: Context, provider: String, cents: Long, at: Long): Boolean {
+        val prefs = context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE)
+        val seen = prefs.getStringSet(AUTO_SEEN, emptySet()).orEmpty()
+        val match = directMatch(all(context), provider, cents, at, seen) ?: return false
+        setState(context, match.id, BankEntry.AUTO)
+        prefs.edit().putStringSet(AUTO_SEEN, seen + match.id).apply()
+        return true
+    }
+
+    /** إيصال نبّه عنه الحارس قبل وصول إشعار البنك: يُحفظ ساعتين، فإن وصل الإشعار المطابق يُغلق ويُسحب إشعار الحارس. */
+    @Synchronized
+    fun rememberReceipt(context: Context, provider: String, cents: Long, at: Long, notificationId: Int) {
+        val prefs = context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val kept = prefs.getStringSet(GUARD_RECEIPTS, emptySet()).orEmpty().filter { fresh(it, now) }
+        prefs.edit().putStringSet(GUARD_RECEIPTS, (kept + "$provider|$cents|$at|$notificationId").toSet()).apply()
+    }
+
+    /**
+     * بعد وصول إشعار بنك: كل إيصال حارس محفوظ يطابق سطرًا مفتوحًا يُغلق السطر (AUTO).
+     * @return معرّفات إشعارات الحارس التي يجب سحبها.
+     */
+    @Synchronized
+    fun matchRememberedReceipts(context: Context): List<Int> {
+        val prefs = context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val cancelled = mutableListOf<Int>()
+        val left = prefs.getStringSet(GUARD_RECEIPTS, emptySet()).orEmpty().filter { fresh(it, now) }.filterNot { item ->
+            val p = item.split("|")
+            val closed = p.size == 4 && closeDirect(context, p[0], p[1].toLong(), p[2].toLong())
+            if (closed) cancelled += p[3].toInt()
+            closed
+        }
+        prefs.edit().putStringSet(GUARD_RECEIPTS, left.toSet()).apply()
+        return cancelled
+    }
+
+    private fun fresh(item: String, now: Long) = item.split("|").getOrNull(2)?.toLongOrNull()?.let { now - it < 2 * AUTO_WINDOW_MS } == true
 
     /** [autoClose] على الإيصالات المحفوظة في الهاتف، وأرشفة إيصال كل ما أُغلق (يُستدعى عند وصول إشعار بنك). */
     fun autoCloseSaved(context: Context) {

@@ -36,6 +36,8 @@ class WhatsAppNameListener : NotificationListenerService() {
             BankLedger.parse(sbn.packageName, title, text, sbn.postTime)?.let {
                 BankLedger.add(context, it)
                 runCatching { BankLedger.autoCloseSaved(context) } // 🛒 إيصاله محفوظ (خلال ساعة) ⇒ بيع مباشر يُغلق وحده
+                // 🛒 إيصال نبّه عنه الحارس قبل هذا الإشعار ⇒ يُغلق ويُسحب إشعار الحارس.
+                runCatching { BankLedger.matchRememberedReceipts(context).forEach { id -> androidx.core.app.NotificationManagerCompat.from(context).cancel(id) } }
                 BankSync.syncAsync(context) // إلى تطبيق بناء فورًا (إن كان مربوطًا)
             }
         }

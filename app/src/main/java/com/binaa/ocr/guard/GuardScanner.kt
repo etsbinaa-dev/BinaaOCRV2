@@ -73,10 +73,15 @@ class GuardScanner(private val context: Context) {
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
                 read(ocr, uri, row.source)?.let {
                     receipts++
+                    // 🛒 بيع مباشر: صورة واتساب تطابق تحويلًا وصل (نفس البنك والمبلغ، خلال ساعة) ⇒ يُغلق في الدفتر بلا إشعار.
+                    val direct = if (row.source == Source.WHATSAPP) directKey(it, row.added * 1000) else null
+                    if (direct != null && runCatching { BankLedger.closeDirect(context, direct.first, direct.second, direct.third) }.getOrDefault(false)) return@let
                     // نفس العملية محفوظة (للإدخال/الأرشيف) أو نُبّه عنها من قبل (صورة ثم لقطة لها): لا إشعار ثانٍ.
                     if (!alreadyKnown(prefs, it)) {
                         val name = if (row.source == Source.WHATSAPP) WhatsAppNameListener.nameNear(context, row.added * 1000) else null
                         notifyReceipt(row.id, uri, it, row.source, name)
+                        // إن وصل إشعار البنك بعدها: يُغلق وحده ويُسحب هذا الإشعار.
+                        if (direct != null) runCatching { BankLedger.rememberReceipt(context, direct.first, direct.second, direct.third, notificationId(row.id)) }
                     }
                 }
                 // العلامة تتقدم بعد قراءة كل صورة: لا تُقرأ مرتين، ولا تضيع إن توقف التشغيل في الوسط.
@@ -99,6 +104,15 @@ class GuardScanner(private val context: Context) {
         val time = (r.date.value ?: r.date.candidates.firstOrNull())?.time
             ?.let { t -> t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') }.orEmpty()
         return "$provider|$amount|$date|$time"
+    }
+
+    /** البنك والمبلغ ووقت الإيصال (المقروء منه، وإلا وقت وصول الصورة)، أو null. */
+    private fun directKey(r: ReceiptReading, addedMs: Long): Triple<String, Long, Long>? {
+        val provider = (r.provider.value ?: r.provider.candidates.firstOrNull())?.name ?: return null
+        val cents = r.amount.value?.cents ?: return null // مبلغ مؤكد فقط: الشك يبقى بإشعار
+        val d = r.date.value ?: r.date.candidates.firstOrNull()
+        val at = d?.let { pd -> pd.time?.let { t -> runCatching { pd.date.atTime(t).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() }.getOrNull() } } ?: addedMs
+        return Triple(provider, cents, at)
     }
 
     private fun alreadyKnown(prefs: android.content.SharedPreferences, r: ReceiptReading): Boolean {
@@ -192,7 +206,7 @@ class GuardScanner(private val context: Context) {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_BASE + (id % 100_000).toInt(), n) }
+        runCatching { NotificationManagerCompat.from(context).notify(notificationId(id), n) }
     }
 
     private fun summary(r: ReceiptReading): String {
@@ -241,6 +255,8 @@ class GuardScanner(private val context: Context) {
         }
         private const val CHANNEL = "guard_receipts"
         private const val NOTIFICATION_BASE = 10_000
+
+        fun notificationId(imageId: Long) = NOTIFICATION_BASE + (imageId % 100_000).toInt()
         private const val MAX_PER_RUN = 30
         private const val MAX_SIDE = 2_600
         private const val HEADER_FALLBACK = 0.09
