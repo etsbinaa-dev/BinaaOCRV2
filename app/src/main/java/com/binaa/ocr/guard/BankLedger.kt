@@ -37,6 +37,7 @@ data class BankEntry(
 object BankLedger {
 
     private const val FILE = "bank_ledger.json"
+    private const val SETTLED = "bank_ledger_settled"
     private const val KEEP_MS = 30L * 86_400_000L
 
     private val PACKAGES = mapOf(
@@ -142,10 +143,28 @@ object BankLedger {
 
     @Synchronized
     fun add(context: Context, e: BankEntry) {
+        if (e.at <= settledAt(context, e.provider)) return
         val list = all(context)
         if (list.any { it.id == e.id }) return
         write(context, list + e)
     }
+
+    /**
+     * «تسوية» بنك واحد (بعد ضبط حساباته في المحاسبة): يُمسح كل ما فيه حتى [now] — المفتوح والمغلق والصادر — بلا أرشيف.
+     * يُحفظ وقت التسوية فلا يعود إشعار قديم بعدها. البنوك الأخرى لا تتغير، والإيصالات المحفوظة لا تُمس.
+     */
+    @Synchronized
+    fun settle(context: Context, provider: String, now: Long = System.currentTimeMillis()) {
+        context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE).edit().putLong(provider, now).apply()
+        write(context, afterSettle(all(context), provider, now))
+    }
+
+    fun settledAt(context: Context, provider: String): Long =
+        context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE).getLong(provider, 0L)
+
+    /** ما يبقى بعد تسوية [provider] في [now]: كل البنوك الأخرى، وما وصل من هذا البنك بعد التسوية. */
+    fun afterSettle(list: List<BankEntry>, provider: String, now: Long): List<BankEntry> =
+        list.filterNot { it.provider == provider && it.at <= now }
 
     @Synchronized
     fun setState(context: Context, id: String, state: String) {
