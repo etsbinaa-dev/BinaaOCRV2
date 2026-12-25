@@ -50,11 +50,11 @@ object BankLedger {
     private val WASALAKUM = Regex("""وصلكم\s+من\s+(.+?)\s*\(\s*(\d+)\s*\)\s*مبلغ""")
     private val VOUS_A_ENVOYE = Regex("""(?:^|\n)\s*(.+?)\s+vous\s+a\s+envoy[ée]""", RegexOption.IGNORE_CASE)
     private val ARSALA_LAKA = Regex("""أرسل\s+لك\s+(.+?)\s+(?:[\d.,]+\s*MRU|المبلغ)""")
-    private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك""")
+    private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك|إيداع\s+(?:نقود|مبلغ)""")
     // إرسال منك / مشتريات / شحن: لا تدخل الدفتر
     private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy""", RegexOption.IGNORE_CASE)
     private val AMOUNT = Regex("""(\d[\d\s]*(?:[.,]\d+)?)\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
-    private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)""", RegexOption.IGNORE_CASE)
+    private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)|معرف\s+المعاملة\s*:?\s*(\d+)""", RegexOption.IGNORE_CASE)
     private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
 
     /** تحويل وارد من نص إشعار تطبيق بنك، أو null (ليس واردًا، أو صيغة غير معروفة). */
@@ -77,7 +77,7 @@ object BankLedger {
         if (!incoming) return null
         val cents = AMOUNT.find(t)?.groupValues?.get(1)?.replace(" ", "")?.replace(',', '.')?.toDoubleOrNull()
             ?.let { Math.round(it * 100) }?.takeIf { it > 0 } ?: return null
-        val ref = REF.find(t)?.let { m -> m.groupValues[1].ifEmpty { m.groupValues[2] } }?.takeIf { it.isNotEmpty() }
+        val ref = REF.find(t)?.let { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty() }?.takeIf { it.isNotEmpty() }
         val id = "$provider|$cents|" + (ref ?: (postTime / 60_000).toString())
         return BankEntry(id, postTime, provider, cents, name?.take(60), phone, ref)
     }
