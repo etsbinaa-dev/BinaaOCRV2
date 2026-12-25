@@ -45,6 +45,7 @@ fun BankLedgerCard() {
     var entries by remember { mutableStateOf(BankLedger.all(context)) }
     var listening by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
     var showAll by remember { mutableStateOf(false) }
+    var showOut by remember { mutableStateOf(false) }
     var synced by remember { mutableStateOf(BankSync.status(context)) }
     LifecycleResumeEffect(Unit) {
         BankSync.syncAsync(context)
@@ -82,6 +83,36 @@ fun BankLedgerCard() {
         if (!listening) {
             Text(stringResource(R.string.ledger_needs_listener), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
             return@Column
+        }
+        // ↑ الصادر منك (آخر 7 أيام): للعرض فقط
+        val weekAgo = System.currentTimeMillis() - 7L * 86_400_000L
+        val outs = entries.filter { it.state == BankEntry.OUT && it.at >= weekAgo }.sortedByDescending { it.at }
+        if (outs.isNotEmpty()) {
+            val today = java.time.LocalDate.now()
+            val outToday = outs.filter { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() == today }
+            TextButton(onClick = { showOut = !showOut }, modifier = Modifier.testTag("ledger-out")) {
+                Text(
+                    stringResource(R.string.ledger_out_title, outToday.size, grouped(outToday.sumOf { it.cents } / 100)) + if (showOut) "  ▴" else "  ▾",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.text,
+                )
+            }
+            if (showOut) {
+                outs.take(30).forEach { e ->
+                    val d = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            "↑ " + (e.name ?: e.phone ?: providerName(e.provider)) + " · \u2066" +
+                                d.dayOfMonth.toString().padStart(2, '0') + "/" + d.monthValue.toString().padStart(2, '0') + " " +
+                                d.hour.toString().padStart(2, '0') + ":" + d.minute.toString().padStart(2, '0') + "\u2069",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = colors.text)
+                    }
+                }
+            }
         }
         if (open.isEmpty()) {
             Text(stringResource(R.string.ledger_empty), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)

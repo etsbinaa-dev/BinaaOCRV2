@@ -102,8 +102,12 @@ fun HomeScreen(
             modifier = Modifier.testTag("version"),
         )
         Spacer(Modifier.height(20.dp))
-        com.binaa.ocr.guard.GuardCard()
-        Spacer(Modifier.height(12.dp))
+        // الحارس يعمل وحده في الخلفية: بطاقته (حالة وتشخيص) في الأسفل. إن كان متوقفًا تبقى في الأعلى لأنها تحتاج إجراء.
+        val guardOn = com.binaa.ocr.guard.Guard.permitted(androidx.compose.ui.platform.LocalContext.current)
+        if (!guardOn) {
+            com.binaa.ocr.guard.GuardCard()
+            Spacer(Modifier.height(12.dp))
+        }
         com.binaa.ocr.guard.BankLedgerCard()
         Spacer(Modifier.height(16.dp))
         val empty = state.pending.isEmpty() && state.archived.isEmpty()
@@ -151,6 +155,10 @@ fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (r in list) PaymentCard(r, state.icons[r.provider], onEntered, onRestore, onOpen, onDelete)
             }
+        }
+        if (guardOn) {
+            Spacer(Modifier.height(16.dp))
+            com.binaa.ocr.guard.GuardCard()
         }
         Spacer(Modifier.height(24.dp))
     }
