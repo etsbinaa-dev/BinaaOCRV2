@@ -59,6 +59,9 @@
     <string name="ledger_unparsed_copy">📋 نسخ الكل</string>
     <string name="ledger_unparsed_copied">نُسخت — أرسلها لتُضاف صيغتها</string>
     <string name="ledger_unparsed_clear">مسح</string>
+    <string name="ledger_channel">دفتر البنوك: تحويلات جديدة</string>
+    <string name="ledger_notify_in">📒 تحويل وارد — %1$s</string>
+    <string name="ledger_notify_out">↑ صادر منك — %1$s</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>

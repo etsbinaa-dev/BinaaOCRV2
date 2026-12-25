@@ -163,6 +163,7 @@ object BankLedger {
         val matches = autoMatches(all(context), receipts).filterKeys { it !in seen }
         if (matches.isEmpty()) return emptyList()
         write(context, all(context).map { if (it.id in matches) it.copy(state = BankEntry.AUTO) else it })
+        matches.keys.forEach { LedgerNotifier.cancel(context, it) }
         prefs.edit().putStringSet(AUTO_SEEN, seen + matches.keys).apply()
         return matches.values.map { it.id }
     }
@@ -251,12 +252,14 @@ object BankLedger {
         }
     }.getOrDefault(emptyList())
 
+    /** @return true إن أُضيف سطر جديد (لا مكرر ولا قبل التسوية). */
     @Synchronized
-    fun add(context: Context, e: BankEntry) {
-        if (e.at <= settledAt(context, e.provider)) return
+    fun add(context: Context, e: BankEntry): Boolean {
+        if (e.at <= settledAt(context, e.provider)) return false
         val list = all(context)
-        if (list.any { it.id == e.id }) return
+        if (list.any { it.id == e.id }) return false
         write(context, list + e)
+        return true
     }
 
     /**
@@ -266,7 +269,10 @@ object BankLedger {
     @Synchronized
     fun settle(context: Context, provider: String, now: Long = System.currentTimeMillis()) {
         context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE).edit().putLong(provider, now).apply()
-        write(context, afterSettle(all(context), provider, now))
+        val before = all(context)
+        val after = afterSettle(before, provider, now)
+        write(context, after)
+        (before.map { it.id } - after.map { it.id }.toSet()).forEach { LedgerNotifier.cancel(context, it) }
     }
 
     fun settledAt(context: Context, provider: String): Long =
@@ -279,6 +285,7 @@ object BankLedger {
     @Synchronized
     fun setState(context: Context, id: String, state: String) {
         write(context, all(context).map { if (it.id == id) it.copy(state = state) else it })
+        if (state != BankEntry.OPEN && state != BankEntry.OUT) LedgerNotifier.cancel(context, id)
     }
 
     private fun write(context: Context, list: List<BankEntry>) {
