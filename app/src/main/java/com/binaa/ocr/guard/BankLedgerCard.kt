@@ -55,12 +55,15 @@ fun BankLedgerCard(
     var showOut by remember { mutableStateOf(false) }
     var showClosed by remember { mutableStateOf(false) }
     var settling by remember { mutableStateOf<String?>(null) }
+    var unparsed by remember { mutableStateOf(BankUnparsedLog.all(context)) }
+    var showUnparsed by remember { mutableStateOf(false) }
     var synced by remember { mutableStateOf(BankSync.status(context)) }
     LifecycleResumeEffect(Unit) {
         BankSync.syncAsync(context)
         entries = BankLedger.all(context)
         synced = BankSync.status(context)
         listening = WhatsAppNameListener.enabled(context)
+        unparsed = BankUnparsedLog.all(context)
         onPauseOrDispose { }
     }
     // «تم» على إيصال مرتبط يغيّر حالة سطره هنا: نعيد القراءة كلما تغيّرت الإيصالات.
@@ -242,6 +245,37 @@ fun BankLedgerCard(
         }
         if (open.isEmpty()) {
             Text(stringResource(R.string.ledger_empty), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        }
+        // 🔍 إشعارات بنوك لم تُفهم: «نسخ» ثم أرسلها لتُضاف صيغتها. «مسح» بعد الإرسال.
+        if (unparsed.isNotEmpty()) {
+            TextButton(onClick = { showUnparsed = !showUnparsed }, modifier = Modifier.testTag("ledger-unparsed")) {
+                Text(
+                    stringResource(R.string.ledger_unparsed_title, unparsed.size) + if (showUnparsed) "  ▴" else "  ▾",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                )
+            }
+            if (showUnparsed) {
+                unparsed.take(10).forEach { n ->
+                    Text(
+                        (n.title?.let { "$it — " } ?: "") + n.text,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted,
+                        maxLines = 3,
+                        modifier = Modifier.padding(vertical = 2.dp),
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val cm = context.getSystemService(android.content.ClipboardManager::class.java)
+                        cm?.setPrimaryClip(android.content.ClipData.newPlainText("bank notices", BankUnparsedLog.asText(unparsed)))
+                        android.widget.Toast.makeText(context, context.getString(R.string.ledger_unparsed_copied), android.widget.Toast.LENGTH_SHORT).show()
+                    }, modifier = Modifier.testTag("ledger-unparsed-copy")) { Text(stringResource(R.string.ledger_unparsed_copy)) }
+                    TextButton(onClick = { BankUnparsedLog.clear(context); unparsed = emptyList() }) {
+                        Text(stringResource(R.string.ledger_unparsed_clear), color = colors.error)
+                    }
+                }
+            }
         }
     }
     settling?.let { bank ->
