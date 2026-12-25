@@ -2,10 +2,13 @@ package com.binaa.ocr.guard
 
 import android.content.Context
 import com.binaa.ocr.core.archive.PaymentRecord
+import com.binaa.ocr.core.archive.PaymentStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import kotlin.math.abs
 import java.time.Instant
+import java.time.LocalDateTime
 import java.time.ZoneId
 
 /** تحويل وارد واحد كما أعلنه تطبيق البنك في إشعاره. */
@@ -17,7 +20,7 @@ data class BankEntry(
     val name: String?,
     val phone: String?,
     val ref: String?,
-    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا)؛ OUT = مبلغ خرج منك (للعرض فقط). */
+    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا)؛ OUT = مبلغ خرج منك (للعرض فقط)؛ AUTO = شراء مباشر أُغلق وحده (إيصال مطابق خلال ساعة). */
     val state: String = OPEN,
 ) {
     companion object {
@@ -26,6 +29,7 @@ data class BankEntry(
         const val DIRECT = "DIRECT"
         const val MATCHED = "MATCHED"
         const val OUT = "OUT"
+        const val AUTO = "AUTO"
     }
 }
 
@@ -38,6 +42,8 @@ object BankLedger {
 
     private const val FILE = "bank_ledger.json"
     private const val SETTLED = "bank_ledger_settled"
+    private const val AUTO_SEEN = "auto_seen"
+    const val AUTO_WINDOW_MS = 60L * 60_000L
     private const val KEEP_MS = 30L * 86_400_000L
 
     private val PACKAGES = mapOf(
@@ -124,6 +130,40 @@ object BankLedger {
             if (match != null) { free.remove(match); out[e.id] = match }
         }
         return out
+    }
+
+    /**
+     * بيع مباشر: سطر مفتوح وإيصاله المرتبط (نفس المبلغ والبنك) بين وقتيهما ساعة على الأكثر.
+     * وقت الإيصال = التاريخ والساعة المقروءان منه، وإلا وقت حفظه.
+     */
+    fun autoMatches(entries: List<BankEntry>, receipts: List<PaymentRecord>, zone: ZoneId = ZoneId.systemDefault(), windowMs: Long = AUTO_WINDOW_MS): Map<String, PaymentRecord> {
+        val byId = entries.associateBy { it.id }
+        return links(entries, receipts, zone).filter { (id, r) ->
+            val e = byId.getValue(id)
+            val receiptAt = r.time?.let { t -> runCatching { LocalDateTime.parse(r.date + "T" + t).atZone(zone).toInstant().toEpochMilli() }.getOrNull() } ?: r.savedAtMillis
+            e.state == BankEntry.OPEN && abs(receiptAt - e.at) <= windowMs
+        }
+    }
+
+    /**
+     * يُغلق وحده كل بيع مباشر ([autoMatches]) بحالة AUTO، مرة واحدة لكل سطر: ما أعدت فتحه بيدك لا يُغلق ثانية.
+     * @return معرّفات الإيصالات المرتبطة بما أُغلق الآن (لتُنقل إلى الأرشيف).
+     */
+    @Synchronized
+    fun autoClose(context: Context, receipts: List<PaymentRecord>): List<String> {
+        val prefs = context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE)
+        val seen = prefs.getStringSet(AUTO_SEEN, emptySet()).orEmpty()
+        val matches = autoMatches(all(context), receipts).filterKeys { it !in seen }
+        if (matches.isEmpty()) return emptyList()
+        write(context, all(context).map { if (it.id in matches) it.copy(state = BankEntry.AUTO) else it })
+        prefs.edit().putStringSet(AUTO_SEEN, seen + matches.keys).apply()
+        return matches.values.map { it.id }
+    }
+
+    /** [autoClose] على الإيصالات المحفوظة في الهاتف، وأرشفة إيصال كل ما أُغلق (يُستدعى عند وصول إشعار بنك). */
+    fun autoCloseSaved(context: Context) {
+        val store = PaymentStore(File(context.filesDir, PaymentStore.DIR_NAME))
+        autoClose(context, store.list()).forEach { store.markEntered(it) }
     }
 
     @Synchronized

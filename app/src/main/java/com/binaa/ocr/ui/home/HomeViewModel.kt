@@ -50,7 +50,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 val icons = withContext(Dispatchers.IO) { ProviderIcons.load(getApplication(), px) }
                 _state.update { it.copy(icons = icons) }
             }
-            val all = withContext(Dispatchers.IO) { runCatching { store.pruneArchived() }; store.list() }
+            val all = withContext(Dispatchers.IO) {
+                runCatching { store.pruneArchived() }
+                // 🛒 بيع مباشر (إيصال وإشعار بنفس المبلغ خلال ساعة): يُغلق السطر وحده ويُؤرشف إيصاله.
+                runCatching { BankLedger.autoCloseSaved(getApplication()) }
+                store.list()
+            }
             val linked = withContext(Dispatchers.IO) { BankLedger.links(BankLedger.all(getApplication()), all).values.map { it.id }.toSet() }
             _state.update { s ->
                 s.copy(pending = all.filter { it.status == PaymentStatus.PENDING }, archived = all.filter { it.status == PaymentStatus.ARCHIVED }, inLedger = linked)
@@ -65,13 +70,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun markEntered(id: String) = change { store.markEntered(id); setLedger(id, from = BankEntry.OPEN, to = BankEntry.DONE) }
 
     /** إرجاع من الأرشيف إلى «للإدخال»، ويُعاد فتح سطرها في الدفتر إن أُغلق بـ«أدخلته». */
-    fun markPending(id: String) = change { store.markPending(id); setLedger(id, from = BankEntry.DONE, to = BankEntry.OPEN) }
+    fun markPending(id: String) = change { store.markPending(id); setLedger(id, BankEntry.DONE, BankEntry.AUTO, to = BankEntry.OPEN) }
 
-    private fun setLedger(receiptId: String, from: String, to: String) {
+    private fun setLedger(receiptId: String, vararg from: String, to: String) {
         val app = getApplication<Application>()
         val entries = BankLedger.all(app)
         val entryId = BankLedger.links(entries, store.list()).entries.firstOrNull { it.value.id == receiptId }?.key ?: return
-        if (entries.firstOrNull { it.id == entryId }?.state == from) BankLedger.setState(app, entryId, to)
+        if (entries.firstOrNull { it.id == entryId }?.state in from) BankLedger.setState(app, entryId, to)
     }
 
     /** ضغطة مطوّلة ⇒ سؤال تأكيد قبل الحذف. */

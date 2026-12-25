@@ -35,6 +35,7 @@ class WhatsAppNameListener : NotificationListenerService() {
             val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
             BankLedger.parse(sbn.packageName, title, text, sbn.postTime)?.let {
                 BankLedger.add(context, it)
+                runCatching { BankLedger.autoCloseSaved(context) } // 🛒 إيصاله محفوظ (خلال ساعة) ⇒ بيع مباشر يُغلق وحده
                 BankSync.syncAsync(context) // إلى تطبيق بناء فورًا (إن كان مربوطًا)
             }
         }
