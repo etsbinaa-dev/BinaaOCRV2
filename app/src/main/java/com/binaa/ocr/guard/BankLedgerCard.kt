@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -53,6 +54,7 @@ fun BankLedgerCard(
     var showAll by remember { mutableStateOf(false) }
     var showOut by remember { mutableStateOf(false) }
     var showClosed by remember { mutableStateOf(false) }
+    var settling by remember { mutableStateOf<String?>(null) }
     var synced by remember { mutableStateOf(BankSync.status(context)) }
     LifecycleResumeEffect(Unit) {
         BankSync.syncAsync(context)
@@ -177,58 +179,93 @@ fun BankLedgerCard(
                 }
             }
         }
-        if (open.isEmpty()) {
-            Text(stringResource(R.string.ledger_empty), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
-            return@Column
-        }
-        Spacer(Modifier.height(6.dp))
-        val shown = if (showAll) open else open.take(8)
-        shown.forEach { e ->
-            val day = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
-            val match = links[e.id]
-            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.text,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
-                }
+        // 🏦 كل بنك في خانة: المفتوح فيه، و«تسوية» تصفّره بعد ضبط حساباته (بلا أرشيف).
+        val banks = entries.map { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
+        banks.forEach { bank ->
+            val bankOpen = open.filter { it.provider == bank }
+            Spacer(Modifier.height(6.dp))
+            Row(Modifier.fillMaxWidth().testTag("ledger-bank-$bank"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
-                        day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textMuted,
+                    providerName(bank) + " · " + if (bankOpen.isEmpty()) "✅" else stringResource(R.string.ledger_bank_open, bankOpen.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = colors.text,
+                    modifier = Modifier.weight(1f),
                 )
-                match?.let { m ->
+                TextButton(onClick = { settling = bank }, modifier = Modifier.testTag("ledger-settle-$bank")) { Text(stringResource(R.string.ledger_settle)) }
+            }
+            val shown = if (showAll) bankOpen else bankOpen.take(8)
+            shown.forEach { e ->
+                val day = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+                val match = links[e.id]
+                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.text,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
+                    }
                     Text(
-                        stringResource(R.string.ledger_receipt_saved, m.name),
+                        "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
+                            day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textMuted,
-                        modifier = Modifier.testTag("ledger-receipt-${e.id}"),
                     )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        BankLedger.setState(context, e.id, BankEntry.DONE)
-                        entries = BankLedger.all(context)
-                        match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
-                    }) {
-                        Text(stringResource(R.string.ledger_done))
+                    match?.let { m ->
+                        Text(
+                            stringResource(R.string.ledger_receipt_saved, m.name),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted,
+                            modifier = Modifier.testTag("ledger-receipt-${e.id}"),
+                        )
                     }
-                    OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {
-                        Text(stringResource(R.string.ledger_direct))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = {
+                            BankLedger.setState(context, e.id, BankEntry.DONE)
+                            entries = BankLedger.all(context)
+                            match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
+                        }) {
+                            Text(stringResource(R.string.ledger_done))
+                        }
+                        OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {
+                            Text(stringResource(R.string.ledger_direct))
+                        }
                     }
                 }
             }
+            if (bankOpen.size > shown.size) {
+                TextButton(onClick = { showAll = true }) { Text(stringResource(R.string.ledger_more, bankOpen.size - shown.size)) }
+            }
         }
-        if (open.size > shown.size) {
-            TextButton(onClick = { showAll = true }) { Text(stringResource(R.string.ledger_more, open.size - shown.size)) }
+        if (open.isEmpty()) {
+            Text(stringResource(R.string.ledger_empty), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
     }
+    settling?.let { bank ->
+        val inBank = entries.filter { it.provider == bank }
+        val stillOpen = inBank.filter { it.state == BankEntry.OPEN }
+        AlertDialog(
+            onDismissRequest = { settling = null },
+            title = { Text(stringResource(R.string.ledger_settle_title, providerName(bank))) },
+            text = {
+                Text(
+                    stringResource(R.string.ledger_settle_body, inBank.size) +
+                        if (stillOpen.isEmpty()) "" else "\n" + stringResource(R.string.ledger_settle_open_warning, stillOpen.size, grouped(stillOpen.sumOf { it.cents } / 100)),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { BankLedger.settle(context, bank); entries = BankLedger.all(context); settling = null }, modifier = Modifier.testTag("ledger-settle-confirm")) {
+                    Text(stringResource(R.string.ledger_settle_confirm), color = colors.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { settling = null }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+        )
+    }
 }
+
+private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
 private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.MATCHED)
 
