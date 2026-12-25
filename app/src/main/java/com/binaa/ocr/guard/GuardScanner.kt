@@ -301,14 +301,14 @@ class GuardScanner(private val context: Context) {
         }
 
         private const val KEY_REMINDED_DAY = "reminded_day"
-        private const val REMINDER_HOUR = 20
+        private const val REMINDER_HOUR = 9
         private const val REMINDER_ID = 9_999
 
         /**
-         * تذكير المساء (مرة في اليوم بعد الساعة 20:00، من الفحص الدوري): إيصالات نبّه عنها الحارس اليوم ولم تُحفظ،
+         * تذكير الصباح (مرة في اليوم بعد الساعة 9:00، وأنت في المكتب، من الفحص الدوري): إيصالات نبّه عنها الحارس في آخر 24 ساعة ولم تُحفظ،
          * ودفعات في «للإدخال» لم تُدخل بعد. لا شيء ⇒ لا إشعار.
          */
-        fun eveningReminder(context: Context) {
+        fun morningReminder(context: Context) {
             val now = java.time.LocalDateTime.now()
             if (now.hour < REMINDER_HOUR) return
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -316,7 +316,7 @@ class GuardScanner(private val context: Context) {
             if (prefs.getString(KEY_REMINDED_DAY, null) == today) return
             prefs.edit().putString(KEY_REMINDED_DAY, today).apply()
             if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-            val dayStart = now.toLocalDate().atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond()
+            val dayStart = now.minusHours(24).atZone(java.time.ZoneId.systemDefault()).toEpochSecond()
             val unsaved = prefs.getStringSet(KEY_NOTIFIED, emptySet()).orEmpty()
                 .filter { e -> (e.substringAfterLast('@').toLongOrNull() ?: 0L) >= dayStart }
                 .map { it.substringBeforeLast('@') }

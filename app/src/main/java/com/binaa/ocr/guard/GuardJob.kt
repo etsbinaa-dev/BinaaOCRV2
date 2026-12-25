@@ -13,7 +13,7 @@ class GuardJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         worker = thread(name = "binaa-guard") {
             runCatching { GuardScanner(applicationContext).scan() }
-            runCatching { GuardScanner.eveningReminder(applicationContext) }
+            runCatching { GuardScanner.morningReminder(applicationContext) }
             runCatching { BankSync.sync(applicationContext) } // ما فات (بلا شبكة) وما طابق
             jobFinished(params, false)
             // المهمة الدورية تعيد نفسها؛ مهمة «الصورة الجديدة» تُجدول من جديد.
