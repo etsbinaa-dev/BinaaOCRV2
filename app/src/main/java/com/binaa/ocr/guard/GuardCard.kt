@@ -8,6 +8,10 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +51,7 @@ fun GuardCard() {
     var stats by remember { mutableStateOf(GuardScanner.lastStats(context)) }
     var scanning by remember { mutableStateOf(false) }
     var names by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
         on = Guard.permitted(context)
@@ -65,48 +70,58 @@ fun GuardCard() {
             .fillMaxWidth()
             .background(colors.card, MaterialTheme.shapes.large)
             .border(1.dp, colors.divider, MaterialTheme.shapes.large)
-            .padding(12.dp)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
             .testTag("guard-card"),
     ) {
         when {
             Build.VERSION.SDK_INT < 33 ->
                 Text(stringResource(R.string.guard_unsupported), style = MaterialTheme.typography.bodyMedium, color = colors.textMuted)
             on -> {
-                Text(stringResource(R.string.guard_on_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
-                Text(stringResource(R.string.guard_on_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
-                Spacer(Modifier.height(6.dp))
+                // سطر واحد مختصر؛ التفاصيل عند الضغط على العنوان.
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).clickable { expanded = !expanded }) {
+                        Text(stringResource(R.string.guard_on_title) + if (expanded) "  ▴" else "  ▾", style = MaterialTheme.typography.titleSmall, color = colors.text)
+                        Text(
+                            stats?.let { stringResource(R.string.guard_short, timeOf(it.at), it.receipts) } ?: stringResource(R.string.guard_no_scan_yet),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted,
+                        )
+                    }
+                    TextButton(
+                        enabled = !scanning,
+                        onClick = {
+                            scanning = true
+                            scope.launch {
+                                stats = withContext(Dispatchers.IO) { runCatching { GuardScanner(context).scan() }.getOrNull() } ?: GuardScanner.lastStats(context)
+                                scanning = false
+                            }
+                        },
+                        modifier = Modifier.testTag("guard-scan-now"),
+                    ) { Text(stringResource(if (scanning) R.string.guard_scanning else R.string.guard_scan_now)) }
+                }
                 if (!names) {
-                    // أسماء المرسلين من إشعارات WhatsApp (اختياري).
+                    // أسماء المرسلين من إشعارات WhatsApp (اختياري): يبقى ظاهرًا لأنه يحتاج إجراء.
+                    Spacer(Modifier.height(6.dp))
                     Text(stringResource(R.string.guard_names_off), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                     OutlinedButton(onClick = {
                         context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                     }, modifier = Modifier.testTag("guard-names")) { Text(stringResource(R.string.guard_names_enable)) }
-                } else {
-                    Text(stringResource(R.string.guard_names_on), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
                 }
-                Spacer(Modifier.height(6.dp))
-                // تشخيص: آخر فحص (تلقائي أو يدوي) بالأعداد فقط.
-                Text(
-                    stats?.let {
-                        stringResource(R.string.guard_last_scan, timeOf(it.at), it.images, it.matched, it.receipts) +
-                            (it.otherFolder?.let { f -> "\n" + stringResource(R.string.guard_other_folder, f) } ?: "")
-                    } ?: stringResource(R.string.guard_no_scan_yet),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.textMuted,
-                    modifier = Modifier.testTag("guard-stats"),
-                )
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(
-                    enabled = !scanning,
-                    onClick = {
-                        scanning = true
-                        scope.launch {
-                            stats = withContext(Dispatchers.IO) { runCatching { GuardScanner(context).scan() }.getOrNull() } ?: GuardScanner.lastStats(context)
-                            scanning = false
-                        }
-                    },
-                    modifier = Modifier.testTag("guard-scan-now"),
-                ) { Text(stringResource(if (scanning) R.string.guard_scanning else R.string.guard_scan_now)) }
+                if (expanded) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.guard_on_body), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                    if (names) Text(stringResource(R.string.guard_names_on), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                    // تشخيص: آخر فحص (تلقائي أو يدوي) بالأعداد فقط.
+                    Text(
+                        stats?.let {
+                            stringResource(R.string.guard_last_scan, timeOf(it.at), it.images, it.matched, it.receipts) +
+                                (it.otherFolder?.let { f -> "\n" + stringResource(R.string.guard_other_folder, f) } ?: "")
+                        } ?: stringResource(R.string.guard_no_scan_yet),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted,
+                        modifier = Modifier.testTag("guard-stats"),
+                    )
+                }
             }
             else -> {
                 Text(stringResource(R.string.guard_off_title), style = MaterialTheme.typography.titleMedium, color = colors.text)
