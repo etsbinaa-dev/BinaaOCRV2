@@ -247,6 +247,30 @@ class GuardScanner(private val context: Context) {
         private const val KEY_STAT_RECEIPTS = "stat_receipts"
         private const val KEY_STAT_OTHER = "stat_other"
 
+        /**
+         * 🛒 بأثر رجعي: إيصالات نبّه عنها الحارس في آخر 7 أيام (البنك والمبلغ والوقت فقط) تُطابق السطور المفتوحة،
+         * فما طابق (نفس البنك والمبلغ خلال ساعة) يُغلق «تلقائي». كل إيصال يُغلق سطرًا واحدًا على الأكثر.
+         */
+        fun closeDirectFromMemory(context: Context) {
+            val items = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_NOTIFIED, emptySet()).orEmpty()
+            parseNotified(items, java.time.ZoneId.systemDefault()).forEach { (provider, cents, at) ->
+                BankLedger.closeDirectOnce(context, provider, cents, at)
+            }
+        }
+
+        /** «بنك|مبلغ|تاريخ|وقت@ثواني» ⇒ (بنك، مبلغ، وقت الإيصال): الوقت المقروء، وإلا وقت التنبيه. بلا بنك ⇒ يُتجاهل. */
+        fun parseNotified(items: Set<String>, zone: java.time.ZoneId): List<Triple<String, Long, Long>> = items.mapNotNull { item ->
+            val p = item.substringBeforeLast('@').split("|")
+            val notifiedAt = item.substringAfterLast('@').toLongOrNull()?.times(1000) ?: return@mapNotNull null
+            if (p.size < 3 || p[0].isEmpty()) return@mapNotNull null
+            val cents = p[1].toLongOrNull() ?: return@mapNotNull null
+            val time = p.getOrNull(3).orEmpty()
+            val at = if (time.isEmpty()) notifiedAt else runCatching {
+                java.time.LocalDateTime.parse(p[2] + "T" + time).atZone(zone).toInstant().toEpochMilli()
+            }.getOrDefault(notifiedAt)
+            Triple(p[0], cents, at)
+        }
+
         /** آخر فحص (أو null قبل أي فحص). */
         fun lastStats(context: Context): Stats? {
             val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
