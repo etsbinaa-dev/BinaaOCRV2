@@ -14,7 +14,7 @@ data class BankEntry(
     val name: String?,
     val phone: String?,
     val ref: String?,
-    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا). */
+    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا)؛ OUT = مبلغ خرج منك (للعرض فقط). */
     val state: String = OPEN,
 ) {
     companion object {
@@ -22,6 +22,7 @@ data class BankEntry(
         const val DONE = "DONE"
         const val DIRECT = "DIRECT"
         const val MATCHED = "MATCHED"
+        const val OUT = "OUT"
     }
 }
 
@@ -55,6 +56,11 @@ object BankLedger {
     private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy""", RegexOption.IGNORE_CASE)
     private val AMOUNT = Regex("""(\d[\d\s]*(?:[.,]\d+)?)\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
     private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)|معرف\s+المعاملة\s*:?\s*(\d+)""", RegexOption.IGNORE_CASE)
+    // الصادر: اسم المستفيد إن وُجد
+    private val BENEFICIARY = Regex("""(?:B[ée]n[ée]ficiaire|المستفيد)\s*:?\s*([^,\n:]+?)(?:\s*,\s*(\d+))?\s*(?:\n|$|,|\.)""", RegexOption.IGNORE_CASE)
+    private val TO_NAME = Regex("""(?:إلى|à)\s+([^\d\n.,]{2,40}?)\s*(?:\(?\s*(\d{8})\s*\)?)""", RegexOption.IGNORE_CASE)
+    private val PURCHASE = Regex("""تسديد\s+مشتريات|paiement""", RegexOption.IGNORE_CASE)
+    private val TOPUP = Regex("""شحن\s+بطاق""")
     private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
 
     /** تحويل وارد من نص إشعار تطبيق بنك، أو null (ليس واردًا، أو صيغة غير معروفة). */
@@ -74,7 +80,23 @@ object BankLedger {
             provider == "BANKILY" && "تحويل" in t -> true
             else -> false
         }
-        if (!incoming) return null
+        if (!incoming) {
+            // مبلغ خرج منك: يُحفظ للعرض فقط (لا يُرسل إلى تطبيق بناء ولا يُحسب في «لم يُغلق»).
+            if (!OUTGOING.containsMatchIn(t)) return null
+            val outCents = AMOUNT.find(t)?.groupValues?.get(1)?.replace(" ", "")?.replace(',', '.')?.toDoubleOrNull()
+                ?.let { Math.round(it * 100) }?.takeIf { it > 0 } ?: return null
+            var outName: String? = null
+            var outPhone: String? = null
+            when {
+                BENEFICIARY.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
+                TO_NAME.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
+                TOPUP.containsMatchIn(t) -> outName = "شحن بطاقة"
+                PURCHASE.containsMatchIn(t) -> outName = "مشتريات"
+            }
+            val outRef = REF.find(t)?.let { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty() }?.takeIf { it.isNotEmpty() }
+            val outId = "OUT|$provider|$outCents|" + (outRef ?: (postTime / 60_000).toString())
+            return BankEntry(outId, postTime, provider, outCents, outName?.take(60), outPhone, outRef, BankEntry.OUT)
+        }
         val cents = AMOUNT.find(t)?.groupValues?.get(1)?.replace(" ", "")?.replace(',', '.')?.toDoubleOrNull()
             ?.let { Math.round(it * 100) }?.takeIf { it > 0 } ?: return null
         val ref = REF.find(t)?.let { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty() }?.takeIf { it.isNotEmpty() }
