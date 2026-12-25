@@ -44,6 +44,7 @@
     <string name="ledger_closed_title">✓ المغلق (آخر 7 أيام): %1$d</string>
     <string name="ledger_closed_done">✓ دين أُدخل</string>
     <string name="ledger_closed_direct">🛒 شراء مباشر</string>
+    <string name="ledger_closed_auto">🛒 شراء مباشر · تلقائي (إيصال مطابق)</string>
     <string name="ledger_closed_matched">🔗 مسجّل في تطبيق بناء</string>
     <string name="ledger_reopen">↩ إعادة فتح</string>
     <string name="ledger_bank_open">لم يُغلق (%1$d)</string>

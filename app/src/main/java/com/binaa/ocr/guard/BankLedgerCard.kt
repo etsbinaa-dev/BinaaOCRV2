@@ -156,6 +156,7 @@ fun BankLedgerCard(
                                     when (e.state) {
                                         BankEntry.DONE -> R.string.ledger_closed_done
                                         BankEntry.DIRECT -> R.string.ledger_closed_direct
+                                        BankEntry.AUTO -> R.string.ledger_closed_auto
                                         else -> R.string.ledger_closed_matched
                                     },
                                 ),
@@ -166,7 +167,7 @@ fun BankLedgerCard(
                                 TextButton(
                                     onClick = {
                                         val receipt = links[e.id]
-                                        val wasDone = e.state == BankEntry.DONE
+                                        val wasDone = e.state == BankEntry.DONE || e.state == BankEntry.AUTO
                                         BankLedger.setState(context, e.id, BankEntry.OPEN)
                                         entries = BankLedger.all(context)
                                         if (wasDone && receipt?.status == PaymentStatus.ARCHIVED) onReceiptRestored(receipt.id)
@@ -267,7 +268,7 @@ fun BankLedgerCard(
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
-private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.MATCHED)
+private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED)
 
 private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
