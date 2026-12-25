@@ -44,6 +44,7 @@ object BankLedger {
     private const val SETTLED = "bank_ledger_settled"
     private const val AUTO_SEEN = "auto_seen"
     private const val GUARD_RECEIPTS = "guard_receipts"
+    private const val GUARD_USED = "guard_used"
     const val AUTO_WINDOW_MS = 60L * 60_000L
     private const val KEEP_MS = 30L * 86_400_000L
 
@@ -200,12 +201,26 @@ object BankLedger {
         val cancelled = mutableListOf<Int>()
         val left = prefs.getStringSet(GUARD_RECEIPTS, emptySet()).orEmpty().filter { fresh(it, now) }.filterNot { item ->
             val p = item.split("|")
-            val closed = p.size == 4 && closeDirect(context, p[0], p[1].toLong(), p[2].toLong())
+            val closed = p.size == 4 && closeDirectOnce(context, p[0], p[1].toLong(), p[2].toLong())
             if (closed) cancelled += p[3].toInt()
             closed
         }
         prefs.edit().putStringSet(GUARD_RECEIPTS, left.toSet()).apply()
         return cancelled
+    }
+
+    /**
+     * [closeDirect] مرة واحدة لكل إيصال (البنك والمبلغ والدقيقة): إيصال أغلق سطرًا لا يُغلق سطرًا ثانيًا بنفس المبلغ.
+     */
+    @Synchronized
+    fun closeDirectOnce(context: Context, provider: String, cents: Long, at: Long): Boolean {
+        val prefs = context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE)
+        val key = "$provider|$cents|${at / 60_000}"
+        val used = prefs.getStringSet(GUARD_USED, emptySet()).orEmpty()
+        if (key in used) return false
+        if (!closeDirect(context, provider, cents, at)) return false
+        prefs.edit().putStringSet(GUARD_USED, used + key).apply()
+        return true
     }
 
     private fun fresh(item: String, now: Long) = item.split("|").getOrNull(2)?.toLongOrNull()?.let { now - it < 2 * AUTO_WINDOW_MS } == true
