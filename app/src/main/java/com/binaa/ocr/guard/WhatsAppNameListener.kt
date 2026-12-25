@@ -45,10 +45,12 @@ class WhatsAppNameListener : NotificationListenerService() {
             // 🔍 لم يُفهم: يُحفظ نصه في «إشعارات بنوك لم تُفهم» لتُضاف صيغته.
             if (entry == null) runCatching { BankUnparsedLog.add(context, UnparsedNotice(sbn.postTime, sbn.packageName, title, text)) }
             entry?.let {
-                BankLedger.add(context, it)
+                val added = BankLedger.add(context, it)
                 runCatching { BankLedger.autoCloseSaved(context) } // 🛒 إيصاله محفوظ (خلال ساعة) ⇒ بيع مباشر يُغلق وحده
                 // 🛒 إيصال نبّه عنه الحارس قبل هذا الإشعار ⇒ يُغلق ويُسحب إشعار الحارس.
                 runCatching { BankLedger.matchRememberedReceipts(context).forEach { id -> androidx.core.app.NotificationManagerCompat.from(context).cancel(id) } }
+                // 🔔 جديد وما زال مفتوحًا (ليس بيعًا مباشرًا أُغلق وحده): تنبيه يفتح الدفتر.
+                if (added) BankLedger.all(context).firstOrNull { e -> e.id == it.id }?.let { e -> LedgerNotifier.post(context, e) }
                 BankSync.syncAsync(context) // إلى تطبيق بناء فورًا (إن كان مربوطًا)
             }
         }
