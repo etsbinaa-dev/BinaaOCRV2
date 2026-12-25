@@ -25,8 +25,8 @@
     <string name="guard_name_hint">اكتب اسم الزبون: صورة الإيصال لا تحمل اسمه.</string>
     <string name="guard_source_whatsapp">من واتساب</string>
     <string name="guard_source_screenshot">لقطة شاشة</string>
-    <string name="guard_reminder_title">🔔 تذكير المساء</string>
-    <string name="guard_reminder_unsaved">%1$d إيصالات اليوم لم تحفظها</string>
+    <string name="guard_reminder_title">🔔 تذكير الصباح</string>
+    <string name="guard_reminder_unsaved">%1$d إيصالات منذ أمس لم تحفظها</string>
     <string name="guard_reminder_pending">%1$d دفعات للإدخال في المحاسبة</string>
     <string name="guard_from_name">من %1$s</string>
     <string name="guard_name_from_whatsapp">الاسم من إشعار واتساب، راجعه.</string>
