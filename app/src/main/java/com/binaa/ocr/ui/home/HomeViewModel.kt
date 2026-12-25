@@ -67,7 +67,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun selectTab(tab: HomeTab) = _state.update { it.copy(tab = tab) }
 
     /** «تم»: أُدخلت في المحاسبة ⇒ إلى الأرشيف، ويُغلق سطرها في «دفتر البنوك» إن وُجد. */
-    fun markEntered(id: String) = change { store.markEntered(id); setLedger(id, from = BankEntry.OPEN, to = BankEntry.DONE) }
+    fun markEntered(id: String) = change { store.markEntered(id); setLedger(id, BankEntry.OPEN, to = BankEntry.DONE) }
 
     /** إرجاع من الأرشيف إلى «للإدخال»، ويُعاد فتح سطرها في الدفتر إن أُغلق بـ«أدخلته». */
     fun markPending(id: String) = change { store.markPending(id); setLedger(id, BankEntry.DONE, BankEntry.AUTO, to = BankEntry.OPEN) }
@@ -76,7 +76,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         val entries = BankLedger.all(app)
         val entryId = BankLedger.links(entries, store.list()).entries.firstOrNull { it.value.id == receiptId }?.key ?: return
-        if (entries.firstOrNull { it.id == entryId }?.state in from) BankLedger.setState(app, entryId, to)
+        val state = entries.firstOrNull { it.id == entryId }?.state ?: return
+        if (state in from) BankLedger.setState(app, entryId, to)
     }
 
     /** ضغطة مطوّلة ⇒ سؤال تأكيد قبل الحذف. */
