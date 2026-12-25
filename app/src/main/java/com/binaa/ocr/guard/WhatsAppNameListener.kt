@@ -8,7 +8,7 @@ import androidx.core.app.NotificationCompat
 
 /**
  * يسمع إشعارات تطبيقات البنوك (⇒ «دفتر البنوك»: كل تحويل وارد) وإشعارات WhatsApp/Business فقط. من واتساب يحفظ لكل «📷 صورة» وصلت:
- * اسم المرسل ووقت الإشعار. لا نص رسائل ولا صور ولا أي تطبيق آخر. يُفعَّل من إعدادات Android بيد المالك.
+ * اسم المرسل ووقت الإشعار. لا نص رسائل ولا صور. من أي تطبيق آخر: فقط إشعار فيه مبلغ (MRU)، يُحفظ نصه على الهاتف في «لم تُفهم» (تطبيق بنك جديد؟). يُفعَّل من إعدادات Android بيد المالك.
  * الحارس يطابق صورة الإيصال الجديدة بإشعار صورة وصل قبلها بدقائق قليلة.
  */
 class WhatsAppNameListener : NotificationListenerService() {
@@ -28,8 +28,16 @@ class WhatsAppNameListener : NotificationListenerService() {
     companion object {
         /** «دفتر البنوك»: إشعار تطبيق بنك (فقط) ⇒ تحويل وارد في الدفتر. */
         private fun recordBank(context: Context, sbn: StatusBarNotification) {
-            if (BankLedger.providerOf(sbn.packageName) == null) return
             val n = sbn.notification ?: return
+            if (BankLedger.providerOf(sbn.packageName) == null) {
+                // 🔍 تطبيق غير معروف بإشعار فيه مبلغ (تطبيق بنك جديد؟): يُحفظ في «لم تُفهم» مع اسم حزمته، لتُضاف.
+                if (unknownMoney(sbn.packageName, n)) {
+                    val t = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+                    val x = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
+                    runCatching { BankUnparsedLog.add(context, UnparsedNotice(sbn.postTime, sbn.packageName, t, x)) }
+                }
+                return
+            }
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
@@ -46,6 +54,19 @@ class WhatsAppNameListener : NotificationListenerService() {
         }
 
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
+        private val MONEY = Regex("""\d[\d\s.,]*\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
+
+        /** إشعار فيه مبلغ (MRU/أوقية) من تطبيق ليس بنكًا معروفًا، وليس تطبيقاتنا (Binaa OCR، تطبيق بناء) ولا المتصفح. */
+        fun unknownMoney(pkg: String, n: Notification): Boolean {
+            val p = pkg.lowercase()
+            if ("binaa" in p || "webapk" in p || "chrome" in p || p == "android") return false
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
+            val text = listOfNotNull(
+                n.extras.getCharSequence(Notification.EXTRA_TITLE),
+                n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT),
+            ).joinToString(" ")
+            return MONEY.containsMatchIn(text)
+        }
         private const val PREFS = "guard"
         private const val KEY_PHOTOS = "wa_photos"
         private const val KEEP_MS = 6 * 3_600_000L

@@ -104,7 +104,7 @@ fun BankLedgerCard(
             return@Column
         }
         val weekAgo = System.currentTimeMillis() - 7L * 86_400_000L
-        // ↑ الصادر منك: بطاقة لكل مبلغ خرج، مع «أدخلته» (في المحاسبة) أو «شخصي» (لا يخصها). بعدها إلى «المغلق».
+        // ↑ الصادر منك: بطاقة لكل مبلغ خرج، مع «أدخلته» (كل صادر يمر بالمحاسبة، حتى الشخصي). بعدها إلى «المغلق».
         val outs = entries.filter { it.state == BankEntry.OUT }.sortedByDescending { it.at }
         if (outs.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
@@ -145,10 +145,6 @@ fun BankLedgerCard(
                             colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
                             modifier = Modifier.testTag("ledger-out-done-${e.id}"),
                         ) { Text(stringResource(R.string.ledger_done), color = colors.onBrand) }
-                        OutlinedButton(
-                            onClick = { BankLedger.setState(context, e.id, BankEntry.OUT_SKIP); entries = BankLedger.all(context) },
-                            modifier = Modifier.testTag("ledger-out-skip-${e.id}"),
-                        ) { Text(stringResource(R.string.ledger_out_skip)) }
                     }
                 }
             }
