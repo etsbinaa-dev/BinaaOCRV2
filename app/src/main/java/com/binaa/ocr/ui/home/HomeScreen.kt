@@ -108,7 +108,7 @@ fun HomeScreen(
             com.binaa.ocr.guard.GuardCard()
             Spacer(Modifier.height(12.dp))
         }
-        com.binaa.ocr.guard.BankLedgerCard(receipts = state.pending + state.archived, onReceiptEntered = onEntered)
+        com.binaa.ocr.guard.BankLedgerCard(receipts = state.pending + state.archived, onReceiptEntered = onEntered, onReceiptRestored = onRestore)
         Spacer(Modifier.height(16.dp))
         val empty = state.pending.isEmpty() && state.archived.isEmpty()
         // الإرشاد فقط قبل أول دفعة؛ بعدها الشاشة كلها للدفعات.

@@ -38,15 +38,21 @@ import java.time.ZoneId
  * «دفتر البنوك» في الشاشة الرئيسية: التحويلات الواردة التي لم تُغلق بعد، الأحدث أولًا.
  * إن حُفظ إيصالها (من الحارس أو المشاركة) يظهر اسمه 📎. «أدخلته» أو «شراء مباشر» يُغلقها.
  * [receipts] = الإيصالات المحفوظة («للإدخال» والأرشيف)؛ «أدخلته» يؤرشف الإيصال المرتبط عبر [onReceiptEntered].
+ * «المغلق» (آخر 7 أيام): «إعادة فتح» يعيد السطر، ويعيد إيصاله المرتبط إلى «للإدخال» عبر [onReceiptRestored].
  */
 @Composable
-fun BankLedgerCard(receipts: List<PaymentRecord> = emptyList(), onReceiptEntered: (String) -> Unit = {}) {
+fun BankLedgerCard(
+    receipts: List<PaymentRecord> = emptyList(),
+    onReceiptEntered: (String) -> Unit = {},
+    onReceiptRestored: (String) -> Unit = {},
+) {
     val context = LocalContext.current
     val colors = Binaa.colors
     var entries by remember { mutableStateOf(BankLedger.all(context)) }
     var listening by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
     var showAll by remember { mutableStateOf(false) }
     var showOut by remember { mutableStateOf(false) }
+    var showClosed by remember { mutableStateOf(false) }
     var synced by remember { mutableStateOf(BankSync.status(context)) }
     LifecycleResumeEffect(Unit) {
         BankSync.syncAsync(context)
@@ -117,6 +123,60 @@ fun BankLedgerCard(receipts: List<PaymentRecord> = emptyList(), onReceiptEntered
                 }
             }
         }
+        // ✓ المغلق (آخر 7 أيام): نوع الإغلاق، و«إعادة فتح» لضغطة بالخطأ. «مسجّل في تطبيق بناء» يُغلق من هناك، فلا يُعاد فتحه هنا.
+        val closed = entries.filter { it.state in CLOSED && it.at >= weekAgo }.sortedByDescending { it.at }
+        if (closed.isNotEmpty()) {
+            TextButton(onClick = { showClosed = !showClosed }, modifier = Modifier.testTag("ledger-closed")) {
+                Text(
+                    stringResource(R.string.ledger_closed_title, closed.size) + if (showClosed) "  ▴" else "  ▾",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.text,
+                )
+            }
+            if (showClosed) {
+                closed.take(30).forEach { e ->
+                    val d = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+                    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—") + " · \u2066" +
+                                    d.dayOfMonth.toString().padStart(2, '0') + "/" + d.monthValue.toString().padStart(2, '0') + " " +
+                                    d.hour.toString().padStart(2, '0') + ":" + d.minute.toString().padStart(2, '0') + "\u2069",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textMuted,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = colors.text)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                stringResource(
+                                    when (e.state) {
+                                        BankEntry.DONE -> R.string.ledger_closed_done
+                                        BankEntry.DIRECT -> R.string.ledger_closed_direct
+                                        else -> R.string.ledger_closed_matched
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.textMuted,
+                            )
+                            if (e.state != BankEntry.MATCHED) {
+                                TextButton(
+                                    onClick = {
+                                        val receipt = links[e.id]
+                                        val wasDone = e.state == BankEntry.DONE
+                                        BankLedger.setState(context, e.id, BankEntry.OPEN)
+                                        entries = BankLedger.all(context)
+                                        if (wasDone && receipt?.status == PaymentStatus.ARCHIVED) onReceiptRestored(receipt.id)
+                                    },
+                                    modifier = Modifier.testTag("ledger-reopen-${e.id}"),
+                                ) { Text(stringResource(R.string.ledger_reopen)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (open.isEmpty()) {
             Text(stringResource(R.string.ledger_empty), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
             return@Column
@@ -169,6 +229,8 @@ fun BankLedgerCard(receipts: List<PaymentRecord> = emptyList(), onReceiptEntered
         }
     }
 }
+
+private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.MATCHED)
 
 private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
