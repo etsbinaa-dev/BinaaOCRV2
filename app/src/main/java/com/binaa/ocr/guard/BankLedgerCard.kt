@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,7 +57,6 @@ fun BankLedgerCard(
     var entries by remember { mutableStateOf(BankLedger.all(context)) }
     var listening by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
     var showAll by remember { mutableStateOf(false) }
-    var showOut by remember { mutableStateOf(false) }
     var showClosed by remember { mutableStateOf(false) }
     var settling by remember { mutableStateOf<String?>(null) }
     var selectedBank by remember { mutableStateOf<String?>(null) }
@@ -102,32 +103,52 @@ fun BankLedgerCard(
             Text(stringResource(R.string.ledger_needs_listener), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
             return@Column
         }
-        // ↑ الصادر منك (آخر 7 أيام): للعرض فقط
         val weekAgo = System.currentTimeMillis() - 7L * 86_400_000L
-        val outs = entries.filter { it.state == BankEntry.OUT && it.at >= weekAgo }.sortedByDescending { it.at }
+        // ↑ الصادر منك: بطاقة لكل مبلغ خرج، مع «أدخلته» (في المحاسبة) أو «شخصي» (لا يخصها). بعدها إلى «المغلق».
+        val outs = entries.filter { it.state == BankEntry.OUT }.sortedByDescending { it.at }
         if (outs.isNotEmpty()) {
-            val today = java.time.LocalDate.now()
-            val outToday = outs.filter { Instant.ofEpochMilli(it.at).atZone(ZoneId.systemDefault()).toLocalDate() == today }
-            TextButton(onClick = { showOut = !showOut }, modifier = Modifier.testTag("ledger-out")) {
-                Text(
-                    stringResource(R.string.ledger_out_title, outToday.size, grouped(outToday.sumOf { it.cents } / 100)) + if (showOut) "  ▴" else "  ▾",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.text,
-                )
-            }
-            if (showOut) {
-                outs.take(30).forEach { e ->
-                    val d = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
-                    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.ledger_out_title, outs.size, grouped(outs.sumOf { it.cents } / 100)),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.text,
+            )
+            outs.take(20).forEach { e ->
+                val d = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .border(1.dp, colors.divider, MaterialTheme.shapes.medium)
+                        .padding(10.dp)
+                        .testTag("ledger-out-${e.id}"),
+                ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "↑ " + (e.name ?: e.phone ?: providerName(e.provider)) + " · \u2066" +
-                                d.dayOfMonth.toString().padStart(2, '0') + "/" + d.monthValue.toString().padStart(2, '0') + " " +
-                                d.hour.toString().padStart(2, '0') + ":" + d.minute.toString().padStart(2, '0') + "\u2069",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.textMuted,
+                            "↑ " + (e.name ?: e.phone ?: "—"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.text,
                             modifier = Modifier.weight(1f),
                         )
-                        Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = colors.text)
+                        Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
+                    }
+                    Text(
+                        providerName(e.provider) + " · \u2066" +
+                            d.dayOfMonth.toString().padStart(2, '0') + "/" + d.monthValue.toString().padStart(2, '0') + " " +
+                            d.hour.toString().padStart(2, '0') + ":" + d.minute.toString().padStart(2, '0') + "\u2069",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted,
+                    )
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { BankLedger.setState(context, e.id, BankEntry.OUT_DONE); entries = BankLedger.all(context) },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
+                            modifier = Modifier.testTag("ledger-out-done-${e.id}"),
+                        ) { Text(stringResource(R.string.ledger_done), color = colors.onBrand) }
+                        OutlinedButton(
+                            onClick = { BankLedger.setState(context, e.id, BankEntry.OUT_SKIP); entries = BankLedger.all(context) },
+                            modifier = Modifier.testTag("ledger-out-skip-${e.id}"),
+                        ) { Text(stringResource(R.string.ledger_out_skip)) }
                     }
                 }
             }
@@ -135,7 +156,7 @@ fun BankLedgerCard(
         // ✓ المغلق (آخر 7 أيام): نوع الإغلاق، و«إعادة فتح» لضغطة بالخطأ. «مسجّل في تطبيق بناء» يُغلق من هناك، فلا يُعاد فتحه هنا.
         val closed = entries.filter { it.state in CLOSED && it.at >= weekAgo }.sortedByDescending { it.at }
         if (closed.isNotEmpty()) {
-            TextButton(onClick = { showClosed = !showClosed }, modifier = Modifier.testTag("ledger-closed")) {
+            OutlinedButton(onClick = { showClosed = !showClosed }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("ledger-closed")) {
                 Text(
                     stringResource(R.string.ledger_closed_title, closed.size) + if (showClosed) "  ▴" else "  ▾",
                     style = MaterialTheme.typography.bodyMedium,
@@ -148,7 +169,7 @@ fun BankLedgerCard(
                     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
-                                providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—") + " · \u2066" +
+                                (if (e.outgoing) "↑ " else "") + providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—") + " · \u2066" +
                                     d.dayOfMonth.toString().padStart(2, '0') + "/" + d.monthValue.toString().padStart(2, '0') + " " +
                                     d.hour.toString().padStart(2, '0') + ":" + d.minute.toString().padStart(2, '0') + "\u2069",
                                 style = MaterialTheme.typography.bodySmall,
@@ -164,6 +185,8 @@ fun BankLedgerCard(
                                         BankEntry.DONE -> R.string.ledger_closed_done
                                         BankEntry.DIRECT -> R.string.ledger_closed_direct
                                         BankEntry.AUTO -> R.string.ledger_closed_auto
+                                        BankEntry.OUT_DONE -> R.string.ledger_closed_out_done
+                                        BankEntry.OUT_SKIP -> R.string.ledger_closed_out_skip
                                         else -> R.string.ledger_closed_matched
                                     },
                                 ),
@@ -171,11 +194,11 @@ fun BankLedgerCard(
                                 color = colors.textMuted,
                             )
                             if (e.state != BankEntry.MATCHED) {
-                                TextButton(
+                                OutlinedButton(
                                     onClick = {
                                         val receipt = links[e.id]
                                         val wasDone = e.state == BankEntry.DONE || e.state == BankEntry.AUTO
-                                        BankLedger.setState(context, e.id, BankEntry.OPEN)
+                                        BankLedger.setState(context, e.id, if (e.outgoing) BankEntry.OUT else BankEntry.OPEN)
                                         entries = BankLedger.all(context)
                                         if (wasDone && receipt?.status == PaymentStatus.ARCHIVED) onReceiptRestored(receipt.id)
                                     },
@@ -213,7 +236,7 @@ fun BankLedgerCard(
                     color = colors.text,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = { settling = bank }, modifier = Modifier.testTag("ledger-settle-$bank")) { Text(stringResource(R.string.ledger_settle)) }
+                TextButton(onClick = { settling = bank }, modifier = Modifier.testTag("ledger-settle-$bank")) { Text(stringResource(R.string.ledger_settle), color = colors.error) }
             }
             val shown = if (showAll) bankOpen else bankOpen.take(8)
             shown.forEach { e ->
@@ -244,12 +267,15 @@ fun BankLedgerCard(
                         )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = {
-                            BankLedger.setState(context, e.id, BankEntry.DONE)
-                            entries = BankLedger.all(context)
-                            match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
-                        }) {
-                            Text(stringResource(R.string.ledger_done))
+                        Button(
+                            onClick = {
+                                BankLedger.setState(context, e.id, BankEntry.DONE)
+                                entries = BankLedger.all(context)
+                                match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
+                        ) {
+                            Text(stringResource(R.string.ledger_done), color = colors.onBrand)
                         }
                         OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {
                             Text(stringResource(R.string.ledger_direct))
@@ -266,7 +292,7 @@ fun BankLedgerCard(
         }
         // 🔍 إشعارات بنوك لم تُفهم: «نسخ» ثم أرسلها لتُضاف صيغتها. «مسح» بعد الإرسال.
         if (unparsed.isNotEmpty()) {
-            TextButton(onClick = { showUnparsed = !showUnparsed }, modifier = Modifier.testTag("ledger-unparsed")) {
+            OutlinedButton(onClick = { showUnparsed = !showUnparsed }, modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("ledger-unparsed")) {
                 Text(
                     stringResource(R.string.ledger_unparsed_title, unparsed.size) + if (showUnparsed) "  ▴" else "  ▾",
                     style = MaterialTheme.typography.bodySmall,
@@ -320,7 +346,7 @@ fun BankLedgerCard(
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
-private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED)
+private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED, BankEntry.OUT_DONE, BankEntry.OUT_SKIP)
 
 private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 

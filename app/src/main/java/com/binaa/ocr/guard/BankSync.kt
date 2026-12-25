@@ -58,7 +58,7 @@ object BankSync {
             val token = p.getString(KEY_TOKEN, null) ?: return
             val base = p.getString(KEY_URL, null) ?: return
             val now = System.currentTimeMillis()
-            val entries = BankLedger.all(context).filter { now - it.at < WINDOW_MS && it.state != BankEntry.OUT }
+            val entries = BankLedger.all(context).filter { now - it.at < WINDOW_MS && !it.outgoing }
             val arr = JSONArray()
             entries.forEach { e ->
                 arr.put(

@@ -38,7 +38,10 @@
     <string name="ledger_empty">كل التحويلات الواردة مُغلقة ✅ لا شيء متراكم.</string>
     <string name="ledger_done">✓ أدخلته</string>
     <string name="ledger_direct">🛒 شراء مباشر</string>
-    <string name="ledger_out_title">↑ الصادر منك اليوم: %1$d · ⁦%2$s MRU⁩</string>
+    <string name="ledger_out_title">↑ صادر منك — لم يُغلق (%1$d) · ⁦%2$s MRU⁩</string>
+    <string name="ledger_out_skip">🙈 شخصي</string>
+    <string name="ledger_closed_out_done">↑ صادر · ✓ أدخلته</string>
+    <string name="ledger_closed_out_skip">↑ صادر · 🙈 شخصي</string>
     <string name="ledger_receipt_saved">📎 الإيصال محفوظ: %1$s</string>
     <string name="home_in_ledger">🔗 في دفتر البنوك</string>
     <string name="ledger_closed_title">✓ المغلق (آخر 7 أيام): %1$d</string>
