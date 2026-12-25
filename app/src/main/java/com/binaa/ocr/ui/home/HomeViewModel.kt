@@ -81,6 +81,31 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         if (state in from) BankLedger.setState(app, entryId, to)
     }
 
+    /**
+     * 💰 من إشعار الحارس: ينسخ صورة الإيصال ويحفظها في «للإدخال» بما قُرئ منها، بلا مراجعة. نفس الصورة محفوظة ⇒ لا شيء.
+     * بعدها يعمل الربط بالدفتر كالعادة (📎، والبيع المباشر خلال ساعة يُغلق وحده).
+     */
+    fun saveFromGuard(uri: android.net.Uri, cents: Long, date: java.time.LocalDate, time: java.time.LocalTime?, provider: String?, direction: String?, name: String) {
+        if (cents <= 0 || name.isBlank()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val app = getApplication<Application>()
+                    val stored = com.binaa.ocr.intake.IntakeStore(app.filesDir, app.contentResolver).receive(uri)
+                    if (stored !is com.binaa.ocr.intake.IntakeResult.Stored) return@runCatching
+                    val file = stored.image.file
+                    val sha = PaymentStore.sha256(file)
+                    if (store.list().any { it.imageSha256 == sha }) { file.delete(); return@runCatching }
+                    val p = provider?.takeIf { it in PaymentRecord.PROVIDERS }
+                    val d = direction?.takeIf { it in PaymentRecord.DIRECTIONS }
+                    runCatching { store.save(name.trim(), cents, date, time, p, d, file) }.onFailure { file.delete() }
+                }
+            }
+            _state.update { it.copy(tab = HomeTab.PENDING) }
+            refresh()
+        }
+    }
+
     /** ضغطة مطوّلة ⇒ سؤال تأكيد قبل الحذف. */
     fun requestDelete(record: PaymentRecord) = _state.update { it.copy(deleting = record) }
 

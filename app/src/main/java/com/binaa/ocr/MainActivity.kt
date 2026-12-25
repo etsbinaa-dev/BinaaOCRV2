@@ -28,6 +28,7 @@ class MainActivity : ComponentActivity() {
                 .launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         handleLink(intent)
+        handleGuardSave(intent)
         enableEdgeToEdge()
         setContent {
             BinaaTheme {
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         handleLink(intent)
+        handleGuardSave(intent)
     }
 
     /** 🔗 binaaocr://link?t=<رمز>&u=<عنوان تطبيق بناء>: يربط «دفتر البنوك» بتطبيق بناء. */
@@ -58,6 +60,24 @@ class MainActivity : ComponentActivity() {
         if (uri.scheme != "binaaocr" || uri.host != "link") return
         val ok = com.binaa.ocr.guard.BankSync.link(this, uri.getQueryParameter("t").orEmpty(), uri.getQueryParameter("u").orEmpty())
         android.widget.Toast.makeText(this, getString(if (ok) R.string.link_ok else R.string.link_bad), android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** 💰 ضغطة على إشعار الحارس: يُحفظ الإيصال وحده (في «للإدخال») ويبقى الدفتر أمامك. مرة واحدة لكل إشعار. */
+    private fun handleGuardSave(intent: android.content.Intent?) {
+        if (intent?.action != com.binaa.ocr.guard.GuardScanner.ACTION_SAVE) return
+        val uri = intent.data ?: return
+        val date = runCatching { java.time.LocalDate.parse(intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_DATE)) }.getOrNull() ?: return
+        val time = intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_TIME)?.let { runCatching { java.time.LocalTime.parse(it) }.getOrNull() }
+        viewModel.saveFromGuard(
+            uri = uri,
+            cents = intent.getLongExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_CENTS, 0L),
+            date = date,
+            time = time,
+            provider = intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_PROVIDER),
+            direction = intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_DIRECTION),
+            name = intent.getStringExtra(com.binaa.ocr.guard.GuardScanner.EXTRA_NAME).orEmpty(),
+        )
+        intent.action = null // لا يُحفظ ثانية عند تدوير الشاشة
     }
 
     /** دفعة حُفظت من المشاركة أثناء غياب الشاشة: تظهر عند العودة. */

@@ -184,8 +184,27 @@ class GuardScanner(private val context: Context) {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, context.getString(R.string.guard_channel), NotificationManager.IMPORTANCE_DEFAULT),
         )
+        val amount = reading.amount.value
+        val date = (reading.date.value ?: reading.date.candidates.firstOrNull())
+        val provider = (reading.provider.value ?: reading.provider.candidates.firstOrNull())?.name
+        val direction = if (source == Source.WHATSAPP) "INCOMING" else "OUTGOING"
+        // المبلغ مؤكد والتاريخ والبنك معروفان ⇒ الضغط يحفظ الإيصال وحده ويفتح الدفتر. غير ذلك ⇒ المراجعة كما كانت.
+        val quick = if (amount != null && date != null && provider != null) {
+            Intent(context, com.binaa.ocr.MainActivity::class.java)
+                .setAction(ACTION_SAVE)
+                .setData(uri)
+                .putExtra(EXTRA_CENTS, amount.cents)
+                .putExtra(EXTRA_DATE, date.date.toString())
+                .putExtra(EXTRA_TIME, date.time?.let { t -> t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') })
+                .putExtra(EXTRA_PROVIDER, provider)
+                .putExtra(EXTRA_DIRECTION, direction)
+                .putExtra(EXTRA_NAME, name ?: context.getString(if (source == Source.WHATSAPP) R.string.guard_source_whatsapp else R.string.guard_source_screenshot))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        } else {
+            null
+        }
         // الضغط = نفس المراجعة التي تبدأ بالمشاركة اليدوية، على الصورة نفسها.
-        val open = Intent(context, IntakeActivity::class.java)
+        val review = Intent(context, IntakeActivity::class.java)
             .setAction(Intent.ACTION_SEND)
             .setType("image/*")
             .putExtra(Intent.EXTRA_STREAM, uri)
@@ -193,7 +212,7 @@ class GuardScanner(private val context: Context) {
             .putExtra(EXTRA_DIRECTION, if (source == Source.WHATSAPP) "INCOMING" else "OUTGOING")
             .apply { if (name != null) putExtra(EXTRA_NAME, name) }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        val pending = PendingIntent.getActivity(context, id.toInt(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pending = PendingIntent.getActivity(context, id.toInt(), quick ?: review, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(context.getString(R.string.guard_notification_title))
@@ -237,6 +256,12 @@ class GuardScanner(private val context: Context) {
         const val EXTRA_DIRECTION = "com.binaa.ocr.GUARD_DIRECTION"
         /** اسم المرسل من إشعار WhatsApp (إن طابق إشعار صورة واحد). */
         const val EXTRA_NAME = "com.binaa.ocr.GUARD_NAME"
+        /** إشعار الحارس ⇒ حفظ الإيصال بما قُرئ منه وفتح الدفتر (بلا شاشة مراجعة). */
+        const val ACTION_SAVE = "com.binaa.ocr.GUARD_SAVE"
+        const val EXTRA_CENTS = "com.binaa.ocr.GUARD_CENTS"
+        const val EXTRA_DATE = "com.binaa.ocr.GUARD_DATE"
+        const val EXTRA_TIME = "com.binaa.ocr.GUARD_TIME"
+        const val EXTRA_PROVIDER = "com.binaa.ocr.GUARD_PROVIDER"
         private const val PREFS = "guard"
         private const val KEY_SINCE = "since"
         private const val KEY_DONE_IDS = "done_ids"
