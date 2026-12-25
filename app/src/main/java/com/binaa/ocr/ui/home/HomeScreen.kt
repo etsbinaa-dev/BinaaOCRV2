@@ -108,7 +108,7 @@ fun HomeScreen(
             com.binaa.ocr.guard.GuardCard()
             Spacer(Modifier.height(12.dp))
         }
-        com.binaa.ocr.guard.BankLedgerCard()
+        com.binaa.ocr.guard.BankLedgerCard(receipts = state.pending + state.archived, onReceiptEntered = onEntered)
         Spacer(Modifier.height(16.dp))
         val empty = state.pending.isEmpty() && state.archived.isEmpty()
         // الإرشاد فقط قبل أول دفعة؛ بعدها الشاشة كلها للدفعات.
@@ -153,7 +153,7 @@ fun HomeScreen(
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (r in list) PaymentCard(r, state.icons[r.provider], onEntered, onRestore, onOpen, onDelete)
+                for (r in list) PaymentCard(r, state.icons[r.provider], r.id in state.inLedger, onEntered, onRestore, onOpen, onDelete)
             }
         }
         if (guardOn) {
@@ -200,7 +200,7 @@ private fun DeleteDialog(record: PaymentRecord, onConfirm: () -> Unit, onCancel:
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PaymentCard(r: PaymentRecord, icon: androidx.compose.ui.graphics.ImageBitmap?, onEntered: (String) -> Unit, onRestore: (String) -> Unit, onOpen: (PaymentRecord) -> Unit, onDelete: (PaymentRecord) -> Unit) {
+private fun PaymentCard(r: PaymentRecord, icon: androidx.compose.ui.graphics.ImageBitmap?, inLedger: Boolean, onEntered: (String) -> Unit, onRestore: (String) -> Unit, onOpen: (PaymentRecord) -> Unit, onDelete: (PaymentRecord) -> Unit) {
     val colors = Binaa.colors
     val ltr = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr, fontWeight = FontWeight.SemiBold)
     val incoming = r.direction == "INCOMING"
@@ -275,6 +275,9 @@ private fun PaymentCard(r: PaymentRecord, icon: androidx.compose.ui.graphics.Ima
                     }
                     Spacer(Modifier.weight(1f))
                     Text("\u2066" + r.date + "\u2069", style = MaterialTheme.typography.bodySmall, color = colors.textMuted, maxLines = 1, softWrap = false)
+                }
+                if (inLedger) {
+                    Text(stringResource(R.string.home_in_ledger), style = MaterialTheme.typography.bodySmall, color = colors.textMuted, modifier = Modifier.testTag("in-ledger-${r.id}"))
                 }
             }
             Spacer(Modifier.size(8.dp))

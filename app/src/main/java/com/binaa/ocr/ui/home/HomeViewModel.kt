@@ -9,6 +9,8 @@ import androidx.lifecycle.viewModelScope
 import com.binaa.ocr.core.archive.PaymentRecord
 import com.binaa.ocr.core.archive.PaymentStatus
 import com.binaa.ocr.core.archive.PaymentStore
+import com.binaa.ocr.guard.BankEntry
+import com.binaa.ocr.guard.BankLedger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +32,8 @@ data class HomeState(
     val deleting: PaymentRecord? = null,
     /** أيقونات تطبيقات الدفع المثبّتة على الهاتف. */
     val icons: Map<String, ImageBitmap> = emptyMap(),
+    /** إيصالات لها سطر في «دفتر البنوك» (نفس المبلغ واليوم والبنك). */
+    val inLedger: Set<String> = emptySet(),
 )
 
 /** «للإدخال» و«الأرشيف» من الأرشيف المحلي. كل قراءة وكتابة خارج الخيط الرئيسي. */
@@ -47,8 +51,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(icons = icons) }
             }
             val all = withContext(Dispatchers.IO) { runCatching { store.pruneArchived() }; store.list() }
+            val linked = withContext(Dispatchers.IO) { BankLedger.links(BankLedger.all(getApplication()), all).values.map { it.id }.toSet() }
             _state.update { s ->
-                s.copy(pending = all.filter { it.status == PaymentStatus.PENDING }, archived = all.filter { it.status == PaymentStatus.ARCHIVED })
+                s.copy(pending = all.filter { it.status == PaymentStatus.PENDING }, archived = all.filter { it.status == PaymentStatus.ARCHIVED }, inLedger = linked)
             }
             PendingBadge.update(getApplication(), _state.value.pending.size)
         }
@@ -56,11 +61,18 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectTab(tab: HomeTab) = _state.update { it.copy(tab = tab) }
 
-    /** «تم»: أُدخلت في المحاسبة ⇒ إلى الأرشيف. */
-    fun markEntered(id: String) = change { store.markEntered(id) }
+    /** «تم»: أُدخلت في المحاسبة ⇒ إلى الأرشيف، ويُغلق سطرها في «دفتر البنوك» إن وُجد. */
+    fun markEntered(id: String) = change { store.markEntered(id); setLedger(id, from = BankEntry.OPEN, to = BankEntry.DONE) }
 
-    /** إرجاع من الأرشيف إلى «للإدخال». */
-    fun markPending(id: String) = change { store.markPending(id) }
+    /** إرجاع من الأرشيف إلى «للإدخال»، ويُعاد فتح سطرها في الدفتر إن أُغلق بـ«أدخلته». */
+    fun markPending(id: String) = change { store.markPending(id); setLedger(id, from = BankEntry.DONE, to = BankEntry.OPEN) }
+
+    private fun setLedger(receiptId: String, from: String, to: String) {
+        val app = getApplication<Application>()
+        val entries = BankLedger.all(app)
+        val entryId = BankLedger.links(entries, store.list()).entries.firstOrNull { it.value.id == receiptId }?.key ?: return
+        if (entries.firstOrNull { it.id == entryId }?.state == from) BankLedger.setState(app, entryId, to)
+    }
 
     /** ضغطة مطوّلة ⇒ سؤال تأكيد قبل الحذف. */
     fun requestDelete(record: PaymentRecord) = _state.update { it.copy(deleting = record) }
