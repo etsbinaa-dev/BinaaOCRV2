@@ -54,12 +54,15 @@ class WhatsAppNameListener : NotificationListenerService() {
         }
 
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
+        private val NOT_BANKS = listOf("messaging", "mms", "sms", "truecaller", "dialer", "telecom", "contacts")
         private val MONEY = Regex("""\d[\d\s.,]*\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
 
-        /** إشعار فيه مبلغ (MRU/أوقية) من تطبيق ليس بنكًا معروفًا، وليس تطبيقاتنا (Binaa OCR، تطبيق بناء) ولا المتصفح. */
+        /** إشعار فيه مبلغ (MRU/أوقية) من تطبيق ليس بنكًا معروفًا، وليس تطبيقاتنا (Binaa OCR، تطبيق بناء) ولا المتصفح ولا الرسائل القصيرة وكاشف المتصل. */
         fun unknownMoney(pkg: String, n: Notification): Boolean {
             val p = pkg.lowercase()
             if ("binaa" in p || "webapk" in p || "chrome" in p || p == "android") return false
+            // الرسائل القصيرة وكاشف المتصل: إعلانات الاتصالات (باقات بالأوقية)، ليست تطبيقات بنوك.
+            if (NOT_BANKS.any { it in p }) return false
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
             val text = listOfNotNull(
                 n.extras.getCharSequence(Notification.EXTRA_TITLE),
