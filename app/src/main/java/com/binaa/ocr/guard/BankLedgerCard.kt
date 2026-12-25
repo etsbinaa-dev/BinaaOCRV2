@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -238,19 +239,50 @@ fun BankLedgerCard(
             shown.forEach { e ->
                 val day = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
                 val match = links[e.id]
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                // بطاقة لكل دفعة: البنك بلونه والوقت، والمبلغ كبيرًا؛ الاسم كاملًا؛ التاريخ والمرجع؛ زرّان بعرض البطاقة.
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 5.dp)
+                        .background(colors.card, MaterialTheme.shapes.large)
+                        .border(1.dp, colors.divider, MaterialTheme.shapes.large)
+                        .padding(14.dp)
+                        .testTag("ledger-entry-${e.id}"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—"),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.text,
-                            modifier = Modifier.weight(1f),
+                            providerName(e.provider),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = androidx.compose.ui.graphics.Color.White,
+                            modifier = Modifier.background(badgeColor(e.provider), MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 6.dp),
                         )
-                        Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "\u2066" + day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.textMuted,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "\u2066" + grouped(e.cents / 100) + " MRU\u2069",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.brand,
+                        )
                     }
                     Text(
-                        "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
-                            day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069",
+                        listOfNotNull(e.name, e.phone).joinToString(" · ").ifEmpty { "—" },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.text,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        "\u2066" + day.year + "/" + day.monthValue.toString().padStart(2, '0') + "/" + day.dayOfMonth.toString().padStart(2, '0') + " · " +
+                            day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069" +
+                            (e.ref?.let { "   " + stringResource(R.string.ledger_ref, it) } ?: ""),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textMuted,
                     )
@@ -262,7 +294,7 @@ fun BankLedgerCard(
                             modifier = Modifier.testTag("ledger-receipt-${e.id}"),
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = {
                                 BankLedger.setState(context, e.id, BankEntry.DONE)
@@ -270,11 +302,17 @@ fun BankLedgerCard(
                                 match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.weight(1f).height(50.dp),
                         ) {
-                            Text(stringResource(R.string.ledger_done), color = colors.onBrand)
+                            Text(stringResource(R.string.ledger_done), color = colors.onBrand, style = MaterialTheme.typography.titleSmall)
                         }
-                        OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {
-                            Text(stringResource(R.string.ledger_direct))
+                        OutlinedButton(
+                            onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) },
+                            shape = MaterialTheme.shapes.medium,
+                            modifier = Modifier.weight(1f).height(50.dp),
+                        ) {
+                            Text(stringResource(R.string.ledger_direct), color = colors.text, style = MaterialTheme.typography.titleSmall)
                         }
                     }
                 }
@@ -339,6 +377,19 @@ fun BankLedgerCard(
         )
     }
 }
+
+/** لون شارة البنك (أبيض فوقه). */
+private fun badgeColor(p: String) = androidx.compose.ui.graphics.Color(
+    when (p) {
+        "BANKILY" -> 0xFF1E7B5C
+        "MASRVI" -> 0xFF8B2C14
+        "SEDAD" -> 0xFF7A6A1E
+        "BIMBANK" -> 0xFFC24A00
+        "BCIPAY" -> 0xFF3B2A8C
+        "CLICK" -> 0xFF1A6F86
+        else -> 0xFF546E7A
+    },
+)
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
