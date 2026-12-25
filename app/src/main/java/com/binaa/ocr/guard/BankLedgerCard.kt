@@ -2,6 +2,8 @@ package com.binaa.ocr.guard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -55,6 +58,7 @@ fun BankLedgerCard(
     var showOut by remember { mutableStateOf(false) }
     var showClosed by remember { mutableStateOf(false) }
     var settling by remember { mutableStateOf<String?>(null) }
+    var selectedBank by remember { mutableStateOf<String?>(null) }
     var unparsed by remember { mutableStateOf(BankUnparsedLog.all(context)) }
     var showUnparsed by remember { mutableStateOf(false) }
     var synced by remember { mutableStateOf(BankSync.status(context)) }
@@ -185,7 +189,21 @@ fun BankLedgerCard(
         }
         // 🏦 كل بنك في خانة: المفتوح فيه، و«تسوية» تصفّره بعد ضبط حساباته (بلا أرشيف).
         val banks = entries.map { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
-        banks.forEach { bank ->
+        // أزرار البنوك في الأعلى: الضغط يعرض دفعات ذلك البنك فقط. أول مرة: البنك صاحب أكثر دفعات مفتوحة.
+        val selected = selectedBank?.takeIf { it in banks } ?: banks.maxByOrNull { b -> open.count { it.provider == b } }
+        if (banks.size > 1) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                banks.forEach { b ->
+                    FilterChip(
+                        selected = b == selected,
+                        onClick = { selectedBank = b; showAll = false },
+                        label = { Text(providerName(b) + " " + open.count { it.provider == b }) },
+                        modifier = Modifier.testTag("ledger-chip-$b"),
+                    )
+                }
+            }
+        }
+        listOfNotNull(selected).forEach { bank ->
             val bankOpen = open.filter { it.provider == bank }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().testTag("ledger-bank-$bank"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
