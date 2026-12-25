@@ -20,15 +20,20 @@ data class BankEntry(
     val name: String?,
     val phone: String?,
     val ref: String?,
-    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا)؛ OUT = مبلغ خرج منك (للعرض فقط)؛ AUTO = شراء مباشر أُغلق وحده (إيصال مطابق خلال ساعة). */
+    /** OPEN = لم يُغلق؛ DONE = دين أُدخل في المحاسبة؛ DIRECT = شراء مباشر؛ MATCHED = طابق فاتورة بنك في تطبيق بناء (مسجّل مسبقًا)؛ OUT = مبلغ خرج منك ينتظر «أدخلته» (OUT_DONE) أو «شخصي» (OUT_SKIP)؛ AUTO = شراء مباشر أُغلق وحده (إيصال مطابق خلال ساعة). */
     val state: String = OPEN,
 ) {
+    /** مبلغ خرج منك (لم يُغلق، أو «أدخلته»، أو «شخصي»): لا يُطابق إيصالًا ولا يُرسل إلى تطبيق بناء. */
+    val outgoing: Boolean get() = state == OUT || state == OUT_DONE || state == OUT_SKIP
+
     companion object {
         const val OPEN = "OPEN"
         const val DONE = "DONE"
         const val DIRECT = "DIRECT"
         const val MATCHED = "MATCHED"
         const val OUT = "OUT"
+        const val OUT_DONE = "OUT_DONE"
+        const val OUT_SKIP = "OUT_SKIP"
         const val AUTO = "AUTO"
     }
 }
@@ -126,7 +131,7 @@ object BankLedger {
     fun links(entries: List<BankEntry>, receipts: List<PaymentRecord>, zone: ZoneId = ZoneId.systemDefault()): Map<String, PaymentRecord> {
         val free = receipts.filter { it.direction != "OUTGOING" }.sortedBy { it.savedAtMillis }.toMutableList()
         val out = LinkedHashMap<String, PaymentRecord>()
-        entries.filter { it.state != BankEntry.OUT }.sortedBy { it.at }.forEach { e ->
+        entries.filter { !it.outgoing }.sortedBy { it.at }.forEach { e ->
             val day = Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate().toString()
             val match = free.firstOrNull { it.amountCents == e.cents && it.date == day && (it.provider == null || it.provider == e.provider) }
             if (match != null) { free.remove(match); out[e.id] = match }
