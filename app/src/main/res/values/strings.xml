@@ -39,6 +39,8 @@
     <string name="ledger_done">✓ أدخلته</string>
     <string name="ledger_direct">🛒 شراء مباشر</string>
     <string name="ledger_out_title">↑ الصادر منك اليوم: %1$d · ⁦%2$s MRU⁩</string>
+    <string name="ledger_receipt_saved">📎 الإيصال محفوظ: %1$s</string>
+    <string name="home_in_ledger">🔗 في دفتر البنوك</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>

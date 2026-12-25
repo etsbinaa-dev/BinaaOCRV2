@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,19 +28,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.binaa.ocr.R
+import com.binaa.ocr.core.archive.PaymentRecord
 import com.binaa.ocr.core.archive.PaymentStatus
-import com.binaa.ocr.core.archive.PaymentStore
 import com.binaa.ocr.ui.theme.Binaa
-import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 
 /**
  * «دفتر البنوك» في الشاشة الرئيسية: التحويلات الواردة التي لم تُغلق بعد، الأحدث أولًا.
  * إن حُفظ إيصالها (من الحارس أو المشاركة) يظهر اسمه 📎. «أدخلته» أو «شراء مباشر» يُغلقها.
+ * [receipts] = الإيصالات المحفوظة («للإدخال» والأرشيف)؛ «أدخلته» يؤرشف الإيصال المرتبط عبر [onReceiptEntered].
  */
 @Composable
-fun BankLedgerCard() {
+fun BankLedgerCard(receipts: List<PaymentRecord> = emptyList(), onReceiptEntered: (String) -> Unit = {}) {
     val context = LocalContext.current
     val colors = Binaa.colors
     var entries by remember { mutableStateOf(BankLedger.all(context)) }
@@ -54,8 +55,10 @@ fun BankLedgerCard() {
         listening = WhatsAppNameListener.enabled(context)
         onPauseOrDispose { }
     }
+    // «تم» على إيصال مرتبط يغيّر حالة سطره هنا: نعيد القراءة كلما تغيّرت الإيصالات.
+    LaunchedEffect(receipts) { entries = BankLedger.all(context) }
     val open = entries.filter { it.state == BankEntry.OPEN }
-    val saved = remember(entries) { runCatching { PaymentStore(File(context.filesDir, PaymentStore.DIR_NAME)).list() }.getOrDefault(emptyList()) }
+    val links = remember(entries, receipts) { BankLedger.links(entries, receipts) }
     Column(
         Modifier
             .fillMaxWidth()
@@ -122,10 +125,7 @@ fun BankLedgerCard() {
         val shown = if (showAll) open else open.take(8)
         shown.forEach { e ->
             val day = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
-            val match = saved.firstOrNull {
-                it.amountCents == e.cents && it.date == day.toLocalDate().toString() &&
-                    (it.provider == null || it.provider == e.provider) && it.direction != "OUTGOING"
-            }
+            val match = links[e.id]
             Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -138,13 +138,24 @@ fun BankLedgerCard() {
                 }
                 Text(
                     "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
-                        day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069" +
-                        (match?.let { m -> " · 📎 " + m.name + if (m.status == PaymentStatus.ARCHIVED) " ✓" else "" } ?: ""),
+                        day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textMuted,
                 )
+                match?.let { m ->
+                    Text(
+                        stringResource(R.string.ledger_receipt_saved, m.name),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted,
+                        modifier = Modifier.testTag("ledger-receipt-${e.id}"),
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DONE); entries = BankLedger.all(context) }) {
+                    OutlinedButton(onClick = {
+                        BankLedger.setState(context, e.id, BankEntry.DONE)
+                        entries = BankLedger.all(context)
+                        match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
+                    }) {
                         Text(stringResource(R.string.ledger_done))
                     }
                     OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {

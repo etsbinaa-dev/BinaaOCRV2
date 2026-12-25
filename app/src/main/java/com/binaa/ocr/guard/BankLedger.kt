@@ -1,9 +1,12 @@
 package com.binaa.ocr.guard
 
 import android.content.Context
+import com.binaa.ocr.core.archive.PaymentRecord
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 
 /** تحويل وارد واحد كما أعلنه تطبيق البنك في إشعاره. */
 data class BankEntry(
@@ -102,6 +105,22 @@ object BankLedger {
         val ref = REF.find(t)?.let { m -> m.groupValues.drop(1).firstOrNull { it.isNotEmpty() }.orEmpty() }?.takeIf { it.isNotEmpty() }
         val id = "$provider|$cents|" + (ref ?: (postTime / 60_000).toString())
         return BankEntry(id, postTime, provider, cents, name?.take(60), phone, ref)
+    }
+
+    /**
+     * ربط الدفتر بالإيصالات المحفوظة: سطر وارد (ليس OUT) وإيصال ليس «صادر» بنفس المبلغ بالضبط ونفس اليوم ونفس البنك إن عُرف.
+     * كل سطر يأخذ إيصالًا واحدًا على الأكثر، وكل إيصال سطرًا واحدًا (الأقدم مع الأقدم).
+     * @return معرّف سطر الدفتر ← الإيصال المرتبط به.
+     */
+    fun links(entries: List<BankEntry>, receipts: List<PaymentRecord>, zone: ZoneId = ZoneId.systemDefault()): Map<String, PaymentRecord> {
+        val free = receipts.filter { it.direction != "OUTGOING" }.sortedBy { it.savedAtMillis }.toMutableList()
+        val out = LinkedHashMap<String, PaymentRecord>()
+        entries.filter { it.state != BankEntry.OUT }.sortedBy { it.at }.forEach { e ->
+            val day = Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate().toString()
+            val match = free.firstOrNull { it.amountCents == e.cents && it.date == day && (it.provider == null || it.provider == e.provider) }
+            if (match != null) { free.remove(match); out[e.id] = match }
+        }
+        return out
     }
 
     @Synchronized
