@@ -41,6 +41,8 @@ object BankLedger {
 
     private val PACKAGES = mapOf(
         "mr.bpm.digitalbanking.consumer" to "BANKILY",
+        // تطبيق بنكيلي الجديد.
+        "com.a2a.bea_wallet" to "BANKILY",
         "mr.digi.sedad" to "SEDAD",
         "com.tagpay.mwallet.masrvi" to "MASRVI",
         "com.tagpay.mwallet.bnm.click" to "CLICK",
