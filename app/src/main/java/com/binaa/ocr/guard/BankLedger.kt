@@ -204,6 +204,14 @@ object BankLedger {
     fun autoReason(context: Context, id: String): String? =
         context.getSharedPreferences(AUTO_REASONS, Context.MODE_PRIVATE).getString(id, null)
 
+    /** سطر مفتوح (وارد أو صادر) بنفس البنك والمبلغ، والفرق ساعة على الأكثر: الأقرب وقتًا. لا يغيّر شيئًا. */
+    fun findMatch(entries: List<BankEntry>, provider: String, cents: Long, at: Long, windowMs: Long = AUTO_WINDOW_MS): BankEntry? =
+        entries.filter { (it.state == BankEntry.OPEN || it.state == BankEntry.OUT) && it.provider == provider && it.cents == cents && abs(it.at - at) <= windowMs }
+            .minByOrNull { abs(it.at - at) }
+
+    /** صورة إيصال لها تحويل في الدفتر؟ (لإسكات تنبيه الحارس المكرر فقط، بلا إغلاق.) */
+    fun hasMatch(context: Context, provider: String, cents: Long, at: Long): Boolean = findMatch(all(context), provider, cents, at) != null
+
     /** إيصال نبّه عنه الحارس قبل وصول إشعار البنك: يُحفظ ساعتين، فإن وصل الإشعار المطابق يُغلق ويُسحب إشعار الحارس. */
     @Synchronized
     fun rememberReceipt(context: Context, provider: String, cents: Long, at: Long, notificationId: Int) {
@@ -214,7 +222,7 @@ object BankLedger {
     }
 
     /**
-     * بعد وصول إشعار بنك: كل إيصال حارس محفوظ يطابق سطرًا مفتوحًا يُغلق السطر (AUTO).
+     * بعد وصول إشعار بنك: كل إيصال حارس محفوظ يطابق سطرًا مفتوحًا ⇒ يُسحب تنبيه الحارس المكرر (بلا إغلاق: تنبيه الدفتر يكفي).
      * @return معرّفات إشعارات الحارس التي يجب سحبها.
      */
     @Synchronized
@@ -224,7 +232,7 @@ object BankLedger {
         val cancelled = mutableListOf<Int>()
         val left = prefs.getStringSet(GUARD_RECEIPTS, emptySet()).orEmpty().filter { fresh(it, now) }.filterNot { item ->
             val p = item.split("|")
-            val closed = p.size == 4 && closeDirectOnce(context, p[0], p[1].toLong(), p[2].toLong())
+            val closed = p.size == 4 && hasMatch(context, p[0], p[1].toLong(), p[2].toLong())
             if (closed) cancelled += p[3].toInt()
             closed
         }

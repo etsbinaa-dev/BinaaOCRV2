@@ -73,9 +73,10 @@ class GuardScanner(private val context: Context) {
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
                 read(ocr, uri, row.source)?.let {
                     receipts++
-                    // 🛒 بيع مباشر: صورة واتساب تطابق تحويلًا وصل (نفس البنك والمبلغ، خلال ساعة) ⇒ يُغلق في الدفتر بلا إشعار.
-                    val direct = if (row.source == Source.WHATSAPP) directKey(it, row.added * 1000) else null
-                    if (direct != null && runCatching { BankLedger.closeDirect(context, direct.first, direct.second, direct.third) }.getOrDefault(false)) return@let
+                    // صورة (واتساب أو لقطة) تطابق تحويلًا في الدفتر (نفس البنك والمبلغ، خلال ساعة): تنبيه الدفتر وصلك ⇒ لا تنبيه ثانٍ.
+                    // لا إغلاق: نوع الدفعة تحدده فاتورة تطبيق بناء، لا الصورة (قاعدة المالك 26/12).
+                    val direct = directKey(it, row.added * 1000)
+                    if (direct != null && runCatching { BankLedger.hasMatch(context, direct.first, direct.second, direct.third) }.getOrDefault(false)) return@let
                     // نفس العملية محفوظة (للإدخال/الأرشيف) أو نُبّه عنها من قبل (صورة ثم لقطة لها): لا إشعار ثانٍ.
                     if (!alreadyKnown(prefs, it)) {
                         val name = if (row.source == Source.WHATSAPP) WhatsAppNameListener.nameNear(context, row.added * 1000) else null
