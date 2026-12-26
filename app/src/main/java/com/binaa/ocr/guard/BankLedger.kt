@@ -70,6 +70,9 @@ object BankLedger {
     private val WASALAKUM = Regex("""وصلكم\s+من\s+(.+?)\s*\(\s*(\d+)\s*\)\s*مبلغ""")
     private val VOUS_A_ENVOYE = Regex("""(?:^|\n)\s*(.+?)\s+vous\s+a\s+envoy[ée]""", RegexOption.IGNORE_CASE)
     private val ARSALA_LAKA = Regex("""أرسل\s+لك\s+(.+?)\s+(?:[\d.,]+\s*MRU|المبلغ)""")
+    // السداد: «تم تعبئة رصيدكم بمبلغ … من الحساب البنكي رقم … (BMI)» ⇒ وارد إلى السداد من حساب بنكي
+    private val RECHARGE = Regex("""تعبئة\s+رصيد""")
+    private val RECHARGE_BANK = Regex("""الحساب\s+البنكي[^()\n]*\(\s*([A-Za-z]{2,10})\s*\)""")
     private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك|إيداع\s+(?:نقود|مبلغ)""")
     // إرسال منك / مشتريات / شحن: لا تدخل الدفتر
     private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy""", RegexOption.IGNORE_CASE)
@@ -93,6 +96,7 @@ object BankLedger {
             WASALAKUM.find(t)?.also { name = it.groupValues[1].trim(); phone = it.groupValues[2] } != null -> true
             VOUS_A_ENVOYE.find(t)?.also { name = it.groupValues[1].trim() } != null -> true
             ARSALA_LAKA.find(t)?.also { name = it.groupValues[1].trim() } != null -> true
+            RECHARGE.containsMatchIn(t) -> { name = "تعبئة" + (RECHARGE_BANK.find(t)?.let { " من " + it.groupValues[1] } ?: ""); true }
             DEPOSIT.containsMatchIn(t) -> true
             OUTGOING.containsMatchIn(t) -> false
             // بنكيلي يكتب أحيانًا «تحويل أموال — المبلغ» فقط: نعدّه واردًا (الشك = سطر زائد تغلقه، لا دفعة ضائعة).
