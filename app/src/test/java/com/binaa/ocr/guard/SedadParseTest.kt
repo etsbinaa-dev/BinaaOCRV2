@@ -1,0 +1,15 @@
+package com.binaa.ocr.guard
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class SedadParseTest {
+
+    @Test fun sedadRechargeFromBankIsIncoming() {
+        val e = BankLedger.parse("mr.digi.sedad", "RECHARGE", "تم تعبئة رصيدكم بمبلغ 2500.0 أوقية جديدة من الحساب البنكي رقم 1234567 (BMI)", 1_766_000_000_000)
+        assertEquals(BankEntry.OPEN, e?.state)
+        assertEquals("SEDAD", e?.provider)
+        assertEquals(250_000L, e?.cents)
+        assertEquals("تعبئة من BMI", e?.name)
+    }
+}
