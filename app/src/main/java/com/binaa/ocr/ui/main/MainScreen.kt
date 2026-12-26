@@ -341,7 +341,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
             )
         }
         Text(
-            e.name ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(R.string.ledger_deposit),
+            e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(R.string.ledger_deposit),
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.SemiBold,
             color = colors.text,
@@ -562,7 +562,7 @@ private fun ClosedRow(
     ) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 2, modifier = Modifier.weight(1f))
                 Text("\u2066" + grouped(amount / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.text)
             }
             Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)

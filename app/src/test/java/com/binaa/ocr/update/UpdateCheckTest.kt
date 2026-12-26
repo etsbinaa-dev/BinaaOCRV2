@@ -23,4 +23,10 @@ class UpdateCheckTest {
         )
         assertEquals(Release(150, "20fbf86", "u150"), latest)
     }
+
+    @Test fun olderOrSameBuildIsNotNew() {
+        assertEquals(false, UpdateCheck.isNewer(Release(154, "3f89364", "u"), mineSha = "4741ca5", mineBuild = 156))
+        assertEquals(false, UpdateCheck.isNewer(Release(156, "4741ca5", "u"), mineSha = "4741ca5", mineBuild = 156))
+        assertEquals(true, UpdateCheck.isNewer(Release(158, "abcdef1", "u"), mineSha = "4741ca5", mineBuild = 156))
+    }
 }
