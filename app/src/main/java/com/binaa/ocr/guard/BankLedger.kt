@@ -47,6 +47,7 @@ object BankLedger {
 
     private const val FILE = "bank_ledger.json"
     private const val SETTLED = "bank_ledger_settled"
+    private const val MEMORY = "bank_ledger_memory"
     private const val AUTO_SEEN = "auto_seen"
     private const val GUARD_RECEIPTS = "guard_receipts"
     private const val GUARD_USED = "guard_used"
@@ -168,6 +169,7 @@ object BankLedger {
         if (matches.isEmpty()) return emptyList()
         write(context, all(context).map { if (it.id in matches) it.copy(state = BankEntry.AUTO) else it })
         matches.keys.forEach { LedgerNotifier.cancel(context, it) }
+        all(context).filter { it.id in matches }.forEach { countHabit(context, it, BankEntry.AUTO, +1) }
         prefs.edit().putStringSet(AUTO_SEEN, seen + matches.keys).apply()
         return matches.values.map { it.id }
     }
@@ -286,9 +288,42 @@ object BankLedger {
     fun afterSettle(list: List<BankEntry>, provider: String, now: Long): List<BankEntry> =
         list.filterNot { it.provider == provider && it.at <= now }
 
+    /**
+     * 🧠 ذاكرة الزبون: لكل اسم مرسل، كم مرة أُغلق «دين أُدخل» وكم مرة «شراء مباشر» (والتلقائي). تبقى بعد التسوية.
+     * إعادة الفتح تُنقص ما زيد. على الهاتف فقط.
+     */
+    private fun countHabit(context: Context, e: BankEntry, state: String, delta: Int) {
+        val name = e.name?.takeIf { !e.outgoing } ?: return
+        val kind = when (state) { BankEntry.DONE -> 0; BankEntry.DIRECT, BankEntry.AUTO -> 1; else -> return }
+        val prefs = context.getSharedPreferences(MEMORY, Context.MODE_PRIVATE)
+        val key = habitKey(name)
+        val c = prefs.getString(key, "0,0")!!.split(",").map { it.toIntOrNull() ?: 0 }.toMutableList()
+        while (c.size < 2) c += 0
+        c[kind] = (c[kind] + delta).coerceAtLeast(0)
+        prefs.edit().putString(key, c.joinToString(",")).apply()
+    }
+
+    /** (دين، شراء مباشر) لهذا الاسم. */
+    fun habitOf(context: Context, name: String?): Pair<Int, Int> {
+        name ?: return 0 to 0
+        val c = context.getSharedPreferences(MEMORY, Context.MODE_PRIVATE).getString(habitKey(name), null)?.split(",")?.map { it.toIntOrNull() ?: 0 }
+        return (c?.getOrNull(0) ?: 0) to (c?.getOrNull(1) ?: 0)
+    }
+
+    fun habitKey(name: String) = name.trim().replace(Regex("\\s+"), " ").lowercase()
+
+    /** اقتراح من العادة: 3 مرات على الأقل، وأكثر من الخيار الآخر. DIRECT أو DONE أو null. */
+    fun suggestion(done: Int, direct: Int): String? = when {
+        direct >= 3 && direct > done -> BankEntry.DIRECT
+        done >= 3 && done > direct -> BankEntry.DONE
+        else -> null
+    }
+
     @Synchronized
     fun setState(context: Context, id: String, state: String) {
-        write(context, all(context).map { if (it.id == id) it.copy(state = state) else it })
+        val before = all(context)
+        write(context, before.map { if (it.id == id) it.copy(state = state) else it })
+        before.firstOrNull { it.id == id }?.let { prev -> countHabit(context, prev, prev.state, -1); countHabit(context, prev, state, +1) }
         if (state != BankEntry.OPEN && state != BankEntry.OUT) LedgerNotifier.cancel(context, id)
     }
 
