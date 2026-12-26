@@ -34,6 +34,8 @@ data class HomeState(
     val icons: Map<String, ImageBitmap> = emptyMap(),
     /** إيصالات لها سطر في «دفتر البنوك» (نفس المبلغ واليوم والبنك). */
     val inLedger: Set<String> = emptySet(),
+    /** ⬆️ نسخة منشورة أحدث من التي على الهاتف، أو null. */
+    val update: com.binaa.ocr.update.Release? = null,
 )
 
 /** «للإدخال» و«الأرشيف» من الأرشيف المحلي. كل قراءة وكتابة خارج الخيط الرئيسي. */
@@ -62,6 +64,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 s.copy(pending = all.filter { it.status == PaymentStatus.PENDING }, archived = all.filter { it.status == PaymentStatus.ARCHIVED }, inLedger = linked)
             }
             PendingBadge.update(getApplication(), _state.value.pending.size)
+            val update = withContext(Dispatchers.IO) { runCatching { com.binaa.ocr.update.UpdateCheck.newer(getApplication(), com.binaa.ocr.BuildConfig.VERSION_NAME) }.getOrNull() }
+            _state.update { it.copy(update = update) }
         }
     }
 
