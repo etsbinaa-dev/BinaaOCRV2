@@ -11,7 +11,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.binaa.ocr.ui.home.HomeScreen
 import com.binaa.ocr.ui.home.HomeViewModel
 import com.binaa.ocr.ui.theme.BinaaTheme
 
@@ -33,9 +32,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             BinaaTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
-                HomeScreen(
+                com.binaa.ocr.ui.main.MainScreen(
                     state = state,
-                    onTab = viewModel::selectTab,
                     onEntered = viewModel::markEntered,
                     onRestore = viewModel::markPending,
                     onOpen = viewModel::open,

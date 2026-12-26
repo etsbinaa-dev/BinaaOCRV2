@@ -1,0 +1,762 @@
+package com.binaa.ocr.ui.main
+
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.binaa.ocr.BuildConfig
+import com.binaa.ocr.R
+import com.binaa.ocr.core.archive.PaymentRecord
+import com.binaa.ocr.core.archive.PaymentStatus
+import com.binaa.ocr.guard.BankEntry
+import com.binaa.ocr.guard.BankLedger
+import com.binaa.ocr.guard.BankSync
+import com.binaa.ocr.guard.BankUnparsedLog
+import com.binaa.ocr.guard.GuardCard
+import com.binaa.ocr.guard.WhatsAppNameListener
+import com.binaa.ocr.intake.displayName
+import com.binaa.ocr.intake.providerLabel
+import com.binaa.ocr.ui.home.HomeState
+import com.binaa.ocr.ui.theme.Binaa
+import java.time.Instant
+import java.time.ZoneId
+
+/** الصفحات الثلاث في أسفل الشاشة. */
+enum class Page { LEDGER, CLOSED, SETTINGS }
+
+/**
+ * Binaa OCR بثلاث صفحات: «الدفتر» (كل ما ينتظرك: تحويلات واردة وصادرة، وإيصالات بلا تحويل — قائمة واحدة)،
+ * و«المغلق» (ما أُغلق، وسببه، و↩)، و«الإعدادات» (الحارس، الربط، التسوية، لم تُفهم).
+ * المحرك كما هو: BankLedger وPaymentStore والحارس والمزامنة.
+ */
+@Composable
+fun MainScreen(
+    state: HomeState,
+    onEntered: (String) -> Unit,
+    onRestore: (String) -> Unit,
+    onOpen: (PaymentRecord) -> Unit,
+    onCloseImage: () -> Unit,
+    onDelete: (PaymentRecord) -> Unit,
+    onConfirmDelete: () -> Unit,
+    onCancelDelete: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = Binaa.colors
+    var page by rememberSaveable { mutableStateOf(Page.LEDGER) }
+    var entries by remember { mutableStateOf(BankLedger.all(context)) }
+    var listening by remember { mutableStateOf(WhatsAppNameListener.enabled(context)) }
+    var synced by remember { mutableStateOf(BankSync.status(context)) }
+    var unparsed by remember { mutableStateOf(BankUnparsedLog.all(context)) }
+    LifecycleResumeEffect(Unit) {
+        BankSync.syncAsync(context)
+        entries = BankLedger.all(context)
+        listening = WhatsAppNameListener.enabled(context)
+        synced = BankSync.status(context)
+        unparsed = BankUnparsedLog.all(context)
+        onPauseOrDispose { }
+    }
+    // «تم» على إيصال مرتبط يغيّر سطره في الدفتر: نعيد القراءة كلما تغيّرت الإيصالات.
+    LaunchedEffect(state.pending, state.archived) { entries = BankLedger.all(context) }
+    val reload = { entries = BankLedger.all(context) }
+    val receipts = state.pending + state.archived
+    val links = remember(entries, receipts) { BankLedger.links(entries, receipts) }
+    val waiting = entries.count { it.state == BankEntry.OPEN || it.state == BankEntry.OUT } +
+        state.pending.count { r -> links.values.none { it.id == r.id } }
+
+    Scaffold(
+        containerColor = colors.background,
+        bottomBar = {
+            NavigationBar(containerColor = colors.card) {
+                NavigationBarItem(
+                    selected = page == Page.LEDGER,
+                    onClick = { page = Page.LEDGER },
+                    icon = { Text("📒") },
+                    label = { Text(stringResource(R.string.v3_tab_ledger, waiting)) },
+                    modifier = Modifier.testTag("nav-ledger"),
+                )
+                NavigationBarItem(
+                    selected = page == Page.CLOSED,
+                    onClick = { page = Page.CLOSED },
+                    icon = { Text("✓") },
+                    label = { Text(stringResource(R.string.v3_tab_closed)) },
+                    modifier = Modifier.testTag("nav-closed"),
+                )
+                NavigationBarItem(
+                    selected = page == Page.SETTINGS,
+                    onClick = { page = Page.SETTINGS },
+                    icon = { Text(if (!listening) "⚠️" else "⚙️") },
+                    label = { Text(stringResource(R.string.v3_tab_settings)) },
+                    modifier = Modifier.testTag("nav-settings"),
+                )
+            }
+        },
+    ) { inner ->
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(inner)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp),
+        ) {
+            Spacer(Modifier.height(14.dp))
+            Header(state, synced, listening) { page = Page.SETTINGS }
+            Spacer(Modifier.height(10.dp))
+            when (page) {
+                Page.LEDGER -> LedgerPage(state, entries, links, reload, onEntered, onOpen, onDelete)
+                Page.CLOSED -> ClosedPage(state, entries, links, reload, onRestore, onOpen, onDelete)
+                Page.SETTINGS -> SettingsPage(entries, unparsed, synced, listening, reload) { unparsed = emptyList() }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+
+    state.deleting?.let { record ->
+        AlertDialog(
+            onDismissRequest = onCancelDelete,
+            title = { Text(stringResource(R.string.home_delete_title)) },
+            text = { Text(stringResource(R.string.home_delete_body, displayName(record.name), record.amountText, record.date)) },
+            confirmButton = {
+                TextButton(onClick = onConfirmDelete, modifier = Modifier.testTag("delete-confirm")) { Text(stringResource(R.string.home_delete), color = colors.error) }
+            },
+            dismissButton = { TextButton(onClick = onCancelDelete) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+        )
+    }
+    state.viewing?.let { (record, image) ->
+        AlertDialog(
+            onDismissRequest = onCloseImage,
+            confirmButton = { TextButton(onClick = onCloseImage) { Text(stringResource(R.string.intake_close), color = colors.text) } },
+            title = { Text(displayName(record.name)) },
+            text = {
+                if (image != null) {
+                    Image(bitmap = image, contentDescription = stringResource(R.string.intake_preview_description), contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp))
+                } else {
+                    Text(stringResource(R.string.home_image_loading), color = colors.textMuted)
+                }
+            },
+        )
+    }
+}
+
+/** العنوان، وسطر حالة صغير، وشريط «نسخة جديدة» إن وُجدت. */
+@Composable
+private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boolean, onSettings: () -> Unit) {
+    val colors = Binaa.colors
+    val context = LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.v3_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.text, modifier = Modifier.weight(1f))
+        Text("\u2066" + BuildConfig.VERSION_NAME.substringAfter('+') + "\u2069", style = MaterialTheme.typography.labelSmall, color = colors.textMuted, modifier = Modifier.testTag("version"))
+    }
+    // حالة في سطر واحد؛ ما يحتاج إجراء يظهر هنا ويفتح الإعدادات.
+    val guardOff = !com.binaa.ocr.guard.Guard.permitted(context)
+    val status = when {
+        guardOff -> stringResource(R.string.v3_status_guard_off)
+        !listening -> stringResource(R.string.v3_status_listener_off)
+        !BankSync.linked(context) -> stringResource(R.string.v3_status_not_linked)
+        synced.second != null -> stringResource(R.string.ledger_sync_error, synced.second!!)
+        synced.first > 0 -> stringResource(R.string.ledger_sync_on, clock(synced.first))
+        else -> stringResource(R.string.ledger_sync_pending)
+    }
+    val warn = guardOff || !listening || !BankSync.linked(context) || synced.second != null
+    Text(
+        status,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (warn) colors.uncertainBorder else colors.textMuted,
+        modifier = if (warn) Modifier.clickable(onClick = onSettings).padding(vertical = 4.dp) else Modifier.padding(vertical = 4.dp),
+    )
+    state.update?.let { u ->
+        Spacer(Modifier.height(6.dp))
+        Text(
+            stringResource(R.string.update_banner, u.build),
+            style = MaterialTheme.typography.titleSmall,
+            color = colors.onBrand,
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.brand, MaterialTheme.shapes.medium)
+                .clickable {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .testTag("update-banner"),
+        )
+    }
+}
+
+/** عنصر في الدفتر: تحويل من إشعار بنك، أو إيصال محفوظ ليس له تحويل. */
+private sealed interface Item {
+    val at: Long
+    val provider: String?
+
+    data class Entry(val e: BankEntry) : Item {
+        override val at get() = e.at
+        override val provider get() = e.provider
+    }
+
+    data class Receipt(val r: PaymentRecord) : Item {
+        override val at get() = r.savedAtMillis
+        override val provider get() = r.provider
+    }
+}
+
+/** «الدفتر»: كل ما ينتظرك في قائمة واحدة، الأقدم أولًا، مع تصفية بالبنك. */
+@Composable
+private fun LedgerPage(
+    state: HomeState,
+    entries: List<BankEntry>,
+    links: Map<String, PaymentRecord>,
+    reload: () -> Unit,
+    onEntered: (String) -> Unit,
+    onOpen: (PaymentRecord) -> Unit,
+    onDelete: (PaymentRecord) -> Unit,
+) {
+    val colors = Binaa.colors
+    val linked = links.values.map { it.id }.toSet()
+    val items: List<Item> = (
+        entries.filter { it.state == BankEntry.OPEN || it.state == BankEntry.OUT }.map { Item.Entry(it) } +
+            state.pending.filter { it.id !in linked }.map { Item.Receipt(it) }
+        ).sortedBy { it.at }
+    var bank by rememberSaveable { mutableStateOf<String?>(null) }
+    val banks = items.mapNotNull { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
+    if (banks.size > 1) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            FilterChip(selected = bank == null, onClick = { bank = null }, label = { Text(stringResource(R.string.v3_all, items.size)) }, modifier = Modifier.testTag("chip-all"))
+            banks.forEach { b ->
+                FilterChip(
+                    selected = bank == b,
+                    onClick = { bank = b },
+                    label = { Text(providerLabel(b) + " " + items.count { it.provider == b }) },
+                    modifier = Modifier.testTag("chip-$b"),
+                )
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+    }
+    val shown = items.filter { bank == null || it.provider == bank }
+    if (shown.isEmpty()) {
+        Text(
+            stringResource(R.string.v3_nothing_waiting),
+            style = MaterialTheme.typography.titleMedium,
+            color = colors.found,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp).testTag("ledger-empty"),
+        )
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        shown.forEach { item ->
+            when (item) {
+                is Item.Entry -> EntryCard(item.e, links[item.e.id], reload, onEntered, onOpen)
+                is Item.Receipt -> ReceiptCard(item.r, state.icons[item.r.provider], onEntered, onOpen, onDelete)
+            }
+        }
+    }
+}
+
+/** بطاقة تحويل: البنك والوقت والمبلغ، ثم الاسم، ثم التفاصيل، ثم الأزرار. */
+@Composable
+private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit, onEntered: (String) -> Unit, onOpen: (PaymentRecord) -> Unit) {
+    val context = LocalContext.current
+    val colors = Binaa.colors
+    val out = e.state == BankEntry.OUT
+    val t = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+    val ageH = (System.currentTimeMillis() - e.at) / 3_600_000L
+    val habit = remember(e.name, e.state) { BankLedger.habitOf(context, e.name) }
+    val hint = if (out) null else BankLedger.suggestion(habit.first, habit.second)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.card, MaterialTheme.shapes.large)
+            .border(1.dp, if (ageH >= 12) colors.uncertainBorder else colors.divider, MaterialTheme.shapes.large)
+            .padding(14.dp)
+            .testTag("entry-${e.id}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Badge(providerLabel(e.provider), badgeColor(e.provider))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                if (out) stringResource(R.string.v3_out) else stringResource(R.string.v3_in),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = if (out) colors.uncertainBorder else colors.found,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                "\u2066" + grouped(e.cents / 100) + " MRU\u2069",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = if (out) colors.text else colors.brand,
+            )
+        }
+        Text(
+            e.name ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(R.string.ledger_deposit),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.text,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "\u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
+                    t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069" +
+                    (e.ref?.takeIf { e.name == null && e.phone == null }?.let { " · " + stringResource(R.string.ledger_ref_short, it.takeLast(4)) } ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textMuted,
+            )
+            if (ageH >= 12) {
+                Text(
+                    "  ⏰ " + if (ageH < 48) stringResource(R.string.ledger_age_hours, ageH) else stringResource(R.string.ledger_age_days, ageH / 24),
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.uncertainBorder,
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            e.phone?.takeIf { it.length == 8 && it.all(Char::isDigit) }?.let { phone ->
+                Text(
+                    "💬 \u2066$phone\u2069",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.brand,
+                    modifier = Modifier
+                        .clickable {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/222$phone")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }
+                        }
+                        .padding(vertical = 4.dp)
+                        .testTag("wa-${e.id}"),
+                )
+            }
+        }
+        receipt?.let { r ->
+            Text(
+                stringResource(R.string.ledger_receipt_saved, r.name),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.brand,
+                modifier = Modifier.clickable { onOpen(r) }.padding(vertical = 2.dp),
+            )
+        }
+        if (hint != null) {
+            Text(
+                if (hint == BankEntry.DIRECT) stringResource(R.string.ledger_habit_direct, habit.second) else stringResource(R.string.ledger_habit_done, habit.first),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.brand,
+            )
+        }
+        val done = {
+            BankLedger.setState(context, e.id, if (out) BankEntry.OUT_DONE else BankEntry.DONE)
+            reload()
+            receipt?.takeIf { it.status == PaymentStatus.PENDING }?.let { onEntered(it.id) }
+            Unit
+        }
+        val direct = { BankLedger.setState(context, e.id, BankEntry.DIRECT); reload() }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (out) {
+                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"))
+            } else if (hint == BankEntry.DIRECT) {
+                Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"))
+                Primary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"))
+            } else {
+                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"))
+                Secondary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"))
+            }
+        }
+    }
+}
+
+/** إيصال محفوظ ليس له تحويل في الدفتر (نقدًا، أو من هاتف آخر): «تم» يؤرشفه. لمسة = الصورة، مطوّلة = حذف. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ReceiptCard(
+    r: PaymentRecord,
+    icon: androidx.compose.ui.graphics.ImageBitmap?,
+    onEntered: (String) -> Unit,
+    onOpen: (PaymentRecord) -> Unit,
+    onDelete: (PaymentRecord) -> Unit,
+) {
+    val colors = Binaa.colors
+    val out = r.direction == "OUTGOING"
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.card, MaterialTheme.shapes.large)
+            .border(1.dp, colors.divider, MaterialTheme.shapes.large)
+            .combinedClickable(onClick = { onOpen(r) }, onLongClick = { onDelete(r) })
+            .padding(14.dp)
+            .testTag("receipt-${r.id}"),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            r.provider?.let { p ->
+                if (icon != null) {
+                    Image(bitmap = icon, contentDescription = null, modifier = Modifier.height(26.dp).width(26.dp))
+                    Spacer(Modifier.width(6.dp))
+                }
+                Badge(providerLabel(p), badgeColor(p))
+                Spacer(Modifier.width(8.dp))
+            }
+            Text(
+                stringResource(R.string.v3_receipt_only) + if (out) " · " + stringResource(R.string.v3_out) else "",
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.textMuted,
+            )
+            Spacer(Modifier.weight(1f))
+            Text("\u2066" + grouped(r.amountCents / 100) + " MRU\u2069", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.text)
+        }
+        Text(displayName(r.name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.text)
+        Text(
+            "\u2066" + r.date.substring(8, 10) + "/" + r.date.substring(5, 7) + (r.time?.let { " $it" } ?: "") + "\u2069 · " + stringResource(R.string.v3_tap_image),
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
+        )
+        Primary(stringResource(R.string.home_entered), { onEntered(r.id) }, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("entered-${r.id}"))
+    }
+}
+
+/** «المغلق»: آخر 7 أيام من الدفتر، والإيصالات المؤرشفة. كل سطر: من؟ كم؟ لماذا أُغلق؟ و↩. */
+@Composable
+private fun ClosedPage(
+    state: HomeState,
+    entries: List<BankEntry>,
+    links: Map<String, PaymentRecord>,
+    reload: () -> Unit,
+    onRestore: (String) -> Unit,
+    onOpen: (PaymentRecord) -> Unit,
+    onDelete: (PaymentRecord) -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = Binaa.colors
+    val weekAgo = System.currentTimeMillis() - 7L * 86_400_000L
+    val closed = entries.filter { it.state in CLOSED && it.at >= weekAgo }.sortedByDescending { it.at }
+    if (closed.isEmpty() && state.archived.isEmpty()) {
+        Text(stringResource(R.string.v3_closed_empty), color = colors.textMuted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp))
+        return
+    }
+    Section {
+        closed.forEachIndexed { i, e ->
+            if (i > 0) Divider()
+            val t = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
+            val reason = if (e.state == BankEntry.AUTO) BankLedger.autoReason(context, e.id) else null
+            ClosedRow(
+                title = (if (e.outgoing) "↑ " else "") + (e.name ?: e.phone ?: stringResource(R.string.ledger_deposit)),
+                amount = e.cents,
+                detail = providerLabel(e.provider) + " · \u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
+                    t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069 · " + when {
+                        reason?.startsWith("G|") == true -> stringResource(R.string.ledger_closed_auto_guard, reason.removePrefix("G|").toLongOrNull()?.let { clock(it) } ?: "")
+                        reason?.startsWith("S|") == true -> stringResource(R.string.ledger_closed_auto_saved, reason.removePrefix("S|"))
+                        else -> stringResource(
+                            when (e.state) {
+                                BankEntry.DONE -> R.string.ledger_closed_done
+                                BankEntry.DIRECT -> R.string.ledger_closed_direct
+                                BankEntry.AUTO -> R.string.ledger_closed_auto
+                                BankEntry.OUT_DONE -> R.string.ledger_closed_out_done
+                                BankEntry.OUT_SKIP -> R.string.ledger_closed_out_skip
+                                else -> R.string.ledger_closed_matched
+                            },
+                        )
+                    },
+                tag = "closed-${e.id}",
+                onReopen = if (e.state == BankEntry.MATCHED) null else ({
+                    val r = links[e.id]
+                    val wasDone = e.state == BankEntry.DONE || e.state == BankEntry.AUTO
+                    BankLedger.setState(context, e.id, if (e.outgoing) BankEntry.OUT else BankEntry.OPEN)
+                    reload()
+                    if (wasDone && r?.status == PaymentStatus.ARCHIVED) onRestore(r.id)
+                }),
+            )
+        }
+    }
+    if (state.archived.isNotEmpty()) {
+        Spacer(Modifier.height(14.dp))
+        Text(stringResource(R.string.v3_archived_receipts, state.archived.size), style = MaterialTheme.typography.titleSmall, color = colors.text)
+        Spacer(Modifier.height(6.dp))
+        Section {
+            state.archived.forEachIndexed { i, r ->
+                if (i > 0) Divider()
+                ClosedRow(
+                    title = (if (r.direction == "OUTGOING") "↑ " else "") + displayName(r.name),
+                    amount = r.amountCents,
+                    detail = (r.provider?.let { providerLabel(it) + " · " } ?: "") + "\u2066" + r.date.substring(8, 10) + "/" + r.date.substring(5, 7) + "\u2069 · " + stringResource(R.string.v3_tap_image),
+                    tag = "archived-${r.id}",
+                    onClick = { onOpen(r) },
+                    onLongClick = { onDelete(r) },
+                    onReopen = { onRestore(r.id) },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ClosedRow(
+    title: String,
+    amount: Long,
+    detail: String,
+    tag: String,
+    onReopen: (() -> Unit)?,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val colors = Binaa.colors
+    val reopen = stringResource(R.string.ledger_reopen)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick) else Modifier)
+            .padding(vertical = 8.dp)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("\u2066" + grouped(amount / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.text)
+            }
+            Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        }
+        if (onReopen != null) {
+            TextButton(
+                onClick = onReopen,
+                contentPadding = PaddingValues(horizontal = 10.dp),
+                modifier = Modifier.semantics { contentDescription = reopen }.testTag("$tag-reopen"),
+            ) { Text("↩", style = MaterialTheme.typography.titleLarge, color = colors.textMuted) }
+        }
+    }
+}
+
+/** «الإعدادات»: الحارس، وقراءة الإشعارات، والربط بتطبيق بناء، والتسوية لكل بنك، و«لم تُفهم». */
+@Composable
+private fun SettingsPage(
+    entries: List<BankEntry>,
+    unparsed: List<com.binaa.ocr.guard.UnparsedNotice>,
+    synced: Pair<Long, String?>,
+    listening: Boolean,
+    reload: () -> Unit,
+    onClearUnparsed: () -> Unit,
+) {
+    val context = LocalContext.current
+    val colors = Binaa.colors
+    var settling by remember { mutableStateOf<String?>(null) }
+
+    GuardCard()
+    Spacer(Modifier.height(12.dp))
+
+    Section {
+        SectionTitle(stringResource(R.string.v3_settings_notices))
+        Text(
+            stringResource(if (listening) R.string.v3_listener_on else R.string.ledger_needs_listener),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (listening) colors.textMuted else colors.uncertainBorder,
+        )
+        if (!listening) {
+            Primary(stringResource(R.string.guard_names_enable), {
+                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }, Modifier.padding(top = 6.dp))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+
+    Section {
+        SectionTitle(stringResource(R.string.v3_settings_binaa))
+        Text(
+            when {
+                !BankSync.linked(context) -> stringResource(R.string.ledger_sync_off)
+                synced.second != null -> stringResource(R.string.ledger_sync_error, synced.second!!)
+                synced.first > 0 -> stringResource(R.string.ledger_sync_on, clock(synced.first))
+                else -> stringResource(R.string.ledger_sync_pending)
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = colors.textMuted,
+        )
+    }
+    Spacer(Modifier.height(12.dp))
+
+    val banks = entries.map { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
+    if (banks.isNotEmpty()) {
+        Section {
+            SectionTitle(stringResource(R.string.v3_settings_settle))
+            Text(stringResource(R.string.v3_settle_help), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+            banks.forEach { b ->
+                val inBank = entries.filter { it.provider == b }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Badge(providerLabel(b), badgeColor(b))
+                    Text(
+                        "  " + stringResource(R.string.v3_settle_lines, inBank.size),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = { settling = b }, modifier = Modifier.testTag("settle-$b")) { Text(stringResource(R.string.ledger_settle), color = colors.error) }
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+    }
+
+    Section {
+        SectionTitle(stringResource(R.string.ledger_unparsed_title, unparsed.size))
+        if (unparsed.isEmpty()) {
+            Text(stringResource(R.string.v3_unparsed_none), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        } else {
+            unparsed.take(10).forEach { n ->
+                Text((n.title?.let { "$it — " } ?: "") + n.text, style = MaterialTheme.typography.bodySmall, color = colors.textMuted, maxLines = 3, modifier = Modifier.padding(vertical = 2.dp))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Secondary(stringResource(R.string.ledger_unparsed_copy), {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("bank notices", BankUnparsedLog.asText(unparsed)))
+                    android.widget.Toast.makeText(context, context.getString(R.string.ledger_unparsed_copied), android.widget.Toast.LENGTH_SHORT).show()
+                }, Modifier)
+                TextButton(onClick = { BankUnparsedLog.clear(context); onClearUnparsed() }) { Text(stringResource(R.string.ledger_unparsed_clear), color = colors.error) }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+    Text("\u2066" + BuildConfig.VERSION_NAME + "\u2069", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+
+    settling?.let { b ->
+        val inBank = entries.filter { it.provider == b }
+        val stillOpen = inBank.filter { it.state == BankEntry.OPEN || it.state == BankEntry.OUT }
+        AlertDialog(
+            onDismissRequest = { settling = null },
+            title = { Text(stringResource(R.string.ledger_settle_title, providerLabel(b))) },
+            text = {
+                Text(
+                    stringResource(R.string.ledger_settle_body, inBank.size) +
+                        if (stillOpen.isEmpty()) "" else "\n" + stringResource(R.string.ledger_settle_open_warning, stillOpen.size, grouped(stillOpen.sumOf { it.cents } / 100)),
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { BankLedger.settle(context, b); reload(); settling = null }, modifier = Modifier.testTag("settle-confirm")) {
+                    Text(stringResource(R.string.ledger_settle_confirm), color = colors.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { settling = null }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+        )
+    }
+}
+
+@Composable
+private fun Section(content: @Composable () -> Unit) {
+    val colors = Binaa.colors
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(colors.card, MaterialTheme.shapes.large)
+            .border(1.dp, colors.divider, MaterialTheme.shapes.large)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) { content() }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Binaa.colors.text, modifier = Modifier.padding(bottom = 4.dp))
+}
+
+@Composable
+private fun Divider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Binaa.colors.divider))
+}
+
+@Composable
+private fun Badge(text: String, color: Color) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+        modifier = Modifier.background(color, MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
+    )
+}
+
+@Composable
+private fun Primary(text: String, onClick: () -> Unit, modifier: Modifier) {
+    val colors = Binaa.colors
+    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = colors.brand), shape = MaterialTheme.shapes.medium, modifier = modifier.heightIn(min = 48.dp)) {
+        Text(text, color = colors.onBrand, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.heightIn(min = 48.dp)) {
+        Text(text, color = Binaa.colors.text, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
+
+private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED, BankEntry.OUT_DONE, BankEntry.OUT_SKIP)
+
+/** لون شارة البنك (أبيض فوقه). */
+private fun badgeColor(p: String) = Color(
+    when (p) {
+        "BANKILY" -> 0xFF1E7B5C
+        "MASRVI" -> 0xFF8B2C14
+        "SEDAD" -> 0xFF7A6A1E
+        "BIMBANK" -> 0xFFC24A00
+        "BCIPAY" -> 0xFF3B2A8C
+        "CLICK" -> 0xFF1A6F86
+        else -> 0xFF546E7A
+    },
+)
+
+private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
+
+private fun clock(ms: Long): String {
+    val t = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault())
+    return "\u2066" + t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069"
+}
