@@ -47,7 +47,7 @@
     <string name="ledger_closed_done">✓ دين أُدخل</string>
     <string name="ledger_closed_direct">🛒 شراء مباشر</string>
     <string name="ledger_closed_auto">🛒 شراء مباشر · تلقائي (إيصال مطابق)</string>
-    <string name="ledger_closed_matched">🔗 مسجّل في تطبيق بناء</string>
+    <string name="ledger_closed_matched">🛒 شراء مباشر · فاتورة بنك في بناء</string>
     <string name="ledger_reopen">↩ إعادة فتح</string>
     <string name="ledger_settle">🧾 تسوية</string>
     <string name="ledger_settle_title">تسوية %1$s؟</string>

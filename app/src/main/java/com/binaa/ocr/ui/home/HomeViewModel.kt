@@ -54,9 +54,6 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             }
             val all = withContext(Dispatchers.IO) {
                 runCatching { store.pruneArchived() }
-                // 🛒 بيع مباشر (إيصال وإشعار بنفس المبلغ خلال ساعة): يُغلق السطر وحده ويُؤرشف إيصاله.
-                runCatching { BankLedger.autoCloseSaved(getApplication()) }
-                runCatching { com.binaa.ocr.guard.GuardScanner.closeDirectFromMemory(getApplication()) }
                 store.list()
             }
             val linked = withContext(Dispatchers.IO) { BankLedger.links(BankLedger.all(getApplication()), all).values.map { it.id }.toSet() }
