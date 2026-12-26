@@ -101,6 +101,29 @@ fun HomeScreen(
             color = colors.textMuted,
             modifier = Modifier.testTag("version"),
         )
+        // ⬆️ نسخة أحدث منشورة: شريط في الأعلى، والضغط يفتح رابط التنزيل.
+        state.update?.let { u ->
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            Spacer(Modifier.height(10.dp))
+            Text(
+                stringResource(R.string.update_banner, u.build),
+                style = MaterialTheme.typography.titleSmall,
+                color = colors.onBrand,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.brand, MaterialTheme.shapes.medium)
+                    .clickable {
+                        runCatching {
+                            ctx.startActivity(
+                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u.url))
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .testTag("update-banner"),
+            )
+        }
         Spacer(Modifier.height(20.dp))
         // الحارس يعمل وحده في الخلفية: بطاقته (حالة وتشخيص) في الأسفل. إن كان متوقفًا تبقى في الأعلى لأنها تحتاج إجراء.
         val guardOn = com.binaa.ocr.guard.Guard.permitted(androidx.compose.ui.platform.LocalContext.current)

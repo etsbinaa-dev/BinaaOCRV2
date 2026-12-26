@@ -69,6 +69,7 @@
     <string name="ledger_habit_done">💡 عادةً دين يُدخل (%1$d مرات)</string>
     <string name="ledger_closed_auto_guard">🛒 شراء مباشر · تلقائي (إيصال الحارس %1$s)</string>
     <string name="ledger_closed_auto_saved">🛒 شراء مباشر · تلقائي (إيصال: %1$s)</string>
+    <string name="update_banner">⬆️ نسخة جديدة جاهزة (build %1$d) — اضغط للتنزيل</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>
