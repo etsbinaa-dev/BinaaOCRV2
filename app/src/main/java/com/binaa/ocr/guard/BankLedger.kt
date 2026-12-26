@@ -48,6 +48,7 @@ object BankLedger {
     private const val FILE = "bank_ledger.json"
     private const val SETTLED = "bank_ledger_settled"
     private const val MEMORY = "bank_ledger_memory"
+    private const val AUTO_REASONS = "bank_ledger_auto_reasons"
     private const val AUTO_SEEN = "auto_seen"
     private const val GUARD_RECEIPTS = "guard_receipts"
     private const val GUARD_USED = "guard_used"
@@ -171,6 +172,7 @@ object BankLedger {
         matches.keys.forEach { LedgerNotifier.cancel(context, it) }
         all(context).filter { it.id in matches }.forEach { countHabit(context, it, BankEntry.AUTO, +1) }
         prefs.edit().putStringSet(AUTO_SEEN, seen + matches.keys).apply()
+        matches.forEach { (id, r) -> setAutoReason(context, id, "S|" + r.name) }
         return matches.values.map { it.id }
     }
 
@@ -190,8 +192,17 @@ object BankLedger {
         val match = directMatch(all(context), provider, cents, at, seen) ?: return false
         setState(context, match.id, BankEntry.AUTO)
         prefs.edit().putStringSet(AUTO_SEEN, seen + match.id).apply()
+        setAutoReason(context, match.id, "G|$at")
         return true
     }
+
+    /** لماذا أُغلق «تلقائي»: S|اسم الإيصال المحفوظ، أو G|وقت إيصال الحارس (ملّي ثانية). يُعرض في «المغلق». */
+    private fun setAutoReason(context: Context, id: String, reason: String) {
+        context.getSharedPreferences(AUTO_REASONS, Context.MODE_PRIVATE).edit().putString(id, reason).apply()
+    }
+
+    fun autoReason(context: Context, id: String): String? =
+        context.getSharedPreferences(AUTO_REASONS, Context.MODE_PRIVATE).getString(id, null)
 
     /** إيصال نبّه عنه الحارس قبل وصول إشعار البنك: يُحفظ ساعتين، فإن وصل الإشعار المطابق يُغلق ويُسحب إشعار الحارس. */
     @Synchronized
