@@ -223,11 +223,13 @@ fun BankLedgerCard(
             }
         }
         listOfNotNull(selected).forEach { bank ->
-            val bankOpen = open.filter { it.provider == bank }
+            // الأقدم أولًا: ما تأخر يُعالج قبل غيره.
+            val bankOpen = open.filter { it.provider == bank }.sortedBy { it.at }
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().testTag("ledger-bank-$bank"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    providerName(bank) + " · " + if (bankOpen.isEmpty()) "✅" else stringResource(R.string.ledger_bank_open, bankOpen.size),
+                    // بنك واحد: العدد في العنوان أصلًا، فلا يُكرر هنا.
+                    providerName(bank) + if (banks.size == 1) "" else " · " + if (bankOpen.isEmpty()) "✅" else stringResource(R.string.ledger_bank_open, bankOpen.size),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.text,
                     modifier = Modifier.weight(1f),
@@ -248,12 +250,41 @@ fun BankLedgerCard(
                         )
                         Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = colors.text)
                     }
-                    Text(
-                        "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
-                            day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textMuted,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
+                                day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069" +
+                                (e.ref?.takeIf { e.name == null && e.phone == null }?.let { " · \u2066…" + it.takeLast(4) + "\u2069" } ?: ""),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textMuted,
+                        )
+                        // ⏰ مفتوح منذ أكثر من 12 ساعة: علامة برتقالية.
+                        val ageH = (System.currentTimeMillis() - e.at) / 3_600_000L
+                        if (ageH >= 12) {
+                            Text(
+                                "  ⏰ " + if (ageH < 48) stringResource(R.string.ledger_age_hours, ageH) else stringResource(R.string.ledger_age_days, ageH / 24),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.uncertainBorder,
+                                modifier = Modifier.testTag("ledger-age-${e.id}"),
+                            )
+                        }
+                    }
+                    // 💬 رقم المرسل ⇒ محادثة واتساب معه بضغطة (لتسأله: الدفعة مقابل ماذا؟).
+                    e.phone?.takeIf { it.length == 8 && it.all(Char::isDigit) }?.let { phone ->
+                        TextButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/222$phone"))
+                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
+                            modifier = Modifier.testTag("ledger-wa-${e.id}"),
+                        ) { Text(stringResource(R.string.ledger_whatsapp, phone), color = colors.brand) }
+                    }
                     match?.let { m ->
                         Text(
                             stringResource(R.string.ledger_receipt_saved, m.name),
@@ -342,7 +373,7 @@ fun BankLedgerCard(
 
 /** من؟ الاسم، وإلا الرقم، وإلا «💵 إيداع» (إيداع من نقطة البنك بلا مرسل) مع رقم المعاملة إن وُجد. */
 @Composable
-private fun whoOf(e: BankEntry): String = e.name ?: e.phone ?: (stringResource(R.string.ledger_deposit) + (e.ref?.let { " · \u2066$it\u2069" } ?: ""))
+private fun whoOf(e: BankEntry): String = e.name ?: e.phone ?: stringResource(R.string.ledger_deposit)
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
