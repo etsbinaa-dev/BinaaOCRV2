@@ -258,7 +258,7 @@ fun BankLedgerCard(
                         Text(
                             "\u2066" + day.dayOfMonth.toString().padStart(2, '0') + "/" + day.monthValue.toString().padStart(2, '0') + " " +
                                 day.hour.toString().padStart(2, '0') + ":" + day.minute.toString().padStart(2, '0') + "\u2069" +
-                                (e.ref?.takeIf { e.name == null && e.phone == null }?.let { " · \u2066…" + it.takeLast(4) + "\u2069" } ?: ""),
+                                (e.ref?.takeIf { e.name == null && e.phone == null }?.let { " · " + stringResource(R.string.ledger_ref_short, it.takeLast(4)) } ?: ""),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textMuted,
                         )
@@ -301,19 +301,36 @@ fun BankLedgerCard(
                             modifier = Modifier.testTag("ledger-receipt-${e.id}"),
                         )
                     }
+                    // 🧠 عادة هذا الزبون: «💡 عادةً شراء مباشر (4 مرات)»، والزر المقترح هو الممتلئ.
+                    val habit = remember(e.name, entries) { BankLedger.habitOf(context, e.name) }
+                    val hint = BankLedger.suggestion(habit.first, habit.second)
+                    if (hint != null) {
+                        Text(
+                            if (hint == BankEntry.DIRECT) stringResource(R.string.ledger_habit_direct, habit.second) else stringResource(R.string.ledger_habit_done, habit.first),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.brand,
+                            modifier = Modifier.testTag("ledger-habit-${e.id}"),
+                        )
+                    }
+                    val onDone = {
+                        BankLedger.setState(context, e.id, BankEntry.DONE)
+                        entries = BankLedger.all(context)
+                        match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
+                        Unit
+                    }
+                    val onDirect = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = {
-                                BankLedger.setState(context, e.id, BankEntry.DONE)
-                                entries = BankLedger.all(context)
-                                match?.takeIf { it.status == PaymentStatus.PENDING }?.let { onReceiptEntered(it.id) }
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
-                        ) {
-                            Text(stringResource(R.string.ledger_done), color = colors.onBrand)
-                        }
-                        OutlinedButton(onClick = { BankLedger.setState(context, e.id, BankEntry.DIRECT); entries = BankLedger.all(context) }) {
-                            Text(stringResource(R.string.ledger_direct))
+                        if (hint == BankEntry.DIRECT) {
+                            OutlinedButton(onClick = onDone) { Text(stringResource(R.string.ledger_done)) }
+                            Button(onClick = onDirect, colors = ButtonDefaults.buttonColors(containerColor = colors.brand)) {
+                                Text(stringResource(R.string.ledger_direct), color = colors.onBrand)
+                            }
+                        } else {
+                            Button(onClick = onDone, colors = ButtonDefaults.buttonColors(containerColor = colors.brand)) {
+                                Text(stringResource(R.string.ledger_done), color = colors.onBrand)
+                            }
+                            OutlinedButton(onClick = onDirect) { Text(stringResource(R.string.ledger_direct)) }
                         }
                     }
                 }

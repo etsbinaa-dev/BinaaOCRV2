@@ -65,6 +65,9 @@
     <string name="ledger_deposit">💵 إيداع نقدي</string>
     <string name="ledger_age_hours">منذ %1$d ساعة</string>
     <string name="ledger_age_days">منذ %1$d يوم</string>
+    <string name="ledger_ref_short">رقم %1$s</string>
+    <string name="ledger_habit_direct">💡 عادةً شراء مباشر (%1$d مرات)</string>
+    <string name="ledger_habit_done">💡 عادةً دين يُدخل (%1$d مرات)</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>
