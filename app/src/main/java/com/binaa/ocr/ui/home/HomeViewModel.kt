@@ -64,7 +64,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 s.copy(pending = all.filter { it.status == PaymentStatus.PENDING }, archived = all.filter { it.status == PaymentStatus.ARCHIVED }, inLedger = linked)
             }
             PendingBadge.update(getApplication(), _state.value.pending.size)
-            val update = withContext(Dispatchers.IO) { runCatching { com.binaa.ocr.update.UpdateCheck.newer(getApplication(), com.binaa.ocr.BuildConfig.VERSION_NAME) }.getOrNull() }
+            val update = withContext(Dispatchers.IO) { runCatching { com.binaa.ocr.update.UpdateCheck.newer(getApplication(), com.binaa.ocr.BuildConfig.VERSION_NAME, com.binaa.ocr.BuildConfig.VERSION_CODE) }.getOrNull() }
             _state.update { it.copy(update = update) }
         }
     }

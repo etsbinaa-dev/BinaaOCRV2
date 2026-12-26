@@ -31,8 +31,11 @@ object UpdateCheck {
         Release(n, sha, url)
     }.maxByOrNull { it.build }
 
-    /** أحدث نسخة إن كانت غير التي على الهاتف، وإلا null. يُستدعى خارج الخيط الرئيسي. */
-    fun newer(context: Context, versionName: String, now: Long = System.currentTimeMillis()): Release? {
+    /**
+     * أحدث نسخة إن كان رقم بنائها أكبر من الذي على الهاتف ([versionCode] = رقم البناء نفسه)، وإلا null.
+     * يُستدعى خارج الخيط الرئيسي.
+     */
+    fun newer(context: Context, versionName: String, versionCode: Int, now: Long = System.currentTimeMillis()): Release? {
         val mine = currentSha(versionName) ?: return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         var latest = cached(prefs)
@@ -42,8 +45,11 @@ object UpdateCheck {
                 prefs.edit().putLong("at", now).putInt("build", r.build).putString("sha", r.sha).putString("url", r.url).apply()
             }
         }
-        return latest?.takeIf { it.sha != mine }
+        return latest?.takeIf { isNewer(it, mine, versionCode) }
     }
+
+    /** أحدث فعلًا: بناء أكبر وبصمة مختلفة (لا يُعرض شريط لنسخة أقدم أو للنسخة نفسها). */
+    fun isNewer(r: Release, mineSha: String, mineBuild: Int) = r.sha != mineSha && r.build > mineBuild
 
     private fun cached(prefs: android.content.SharedPreferences): Release? {
         val sha = prefs.getString("sha", null) ?: return null
