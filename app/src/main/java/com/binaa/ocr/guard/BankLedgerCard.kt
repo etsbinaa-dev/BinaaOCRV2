@@ -2,6 +2,8 @@ package com.binaa.ocr.guard
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
@@ -237,7 +239,9 @@ fun BankLedgerCard(
                 TextButton(onClick = { settling = bank }, modifier = Modifier.testTag("ledger-settle-$bank")) { Text(stringResource(R.string.ledger_settle), color = colors.error) }
             }
             val shown = if (showAll) bankOpen else bankOpen.take(8)
-            shown.forEach { e ->
+            shown.forEachIndexed { i, e ->
+                // فاصل رفيع بين الدفعات: لا يلتصق زر دفعة باسم التي بعدها.
+                if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).height(1.dp).background(colors.divider))
                 val day = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
                 val match = links[e.id]
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -269,21 +273,25 @@ fun BankLedgerCard(
                                 modifier = Modifier.testTag("ledger-age-${e.id}"),
                             )
                         }
-                    }
-                    // 💬 رقم المرسل ⇒ محادثة واتساب معه بضغطة (لتسأله: الدفعة مقابل ماذا؟).
-                    e.phone?.takeIf { it.length == 8 && it.all(Char::isDigit) }?.let { phone ->
-                        TextButton(
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/222$phone"))
-                                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                                    )
-                                }
-                            },
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp),
-                            modifier = Modifier.testTag("ledger-wa-${e.id}"),
-                        ) { Text(stringResource(R.string.ledger_whatsapp, phone), color = colors.brand) }
+                        // 💬 رقم المرسل ⇒ محادثة واتساب معه (أيقونة صغيرة في سطر الوقت).
+                        e.phone?.takeIf { it.length == 8 && it.all(Char::isDigit) }?.let { phone ->
+                            Text(
+                                "  💬 " + phone,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.brand,
+                                modifier = Modifier
+                                    .clickable {
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/222$phone"))
+                                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                            )
+                                        }
+                                    }
+                                    .padding(vertical = 6.dp)
+                                    .testTag("ledger-wa-${e.id}"),
+                            )
+                        }
                     }
                     match?.let { m ->
                         Text(

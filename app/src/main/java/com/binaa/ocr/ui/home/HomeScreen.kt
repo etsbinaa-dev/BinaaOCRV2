@@ -143,14 +143,14 @@ fun HomeScreen(
             val list = if (state.tab == HomeTab.PENDING) state.pending else state.archived
             // قائمة فارغة: جملة واحدة صغيرة، بلا تلميح الحذف ولا فراغ كبير.
             if (list.isNotEmpty()) Text(stringResource(R.string.home_delete_hint), style = MaterialTheme.typography.bodySmall, color = colors.textMuted, modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(if (list.isEmpty()) 0.dp else 8.dp))
             if (list.isEmpty()) {
                 Text(
                     stringResource(if (state.tab == HomeTab.PENDING) R.string.home_pending_empty else R.string.home_archive_empty),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.textMuted,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
