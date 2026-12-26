@@ -233,7 +233,7 @@ private fun PaymentCard(r: PaymentRecord, icon: androidx.compose.ui.graphics.Ima
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(Modifier.size(8.dp))
-                    Text("\u2066${r.amountText} MRU\u2069", style = ltr, color = colors.text, maxLines = 1, softWrap = false)
+                    Text("\u2066${groupedAmount(r.amountText)} MRU\u2069", style = ltr, color = colors.text, maxLines = 1, softWrap = false)
                 }
                 // السطر الثاني: الاتجاه (إطار بسهم) ثم التطبيق (شارة ملوّنة)، والتاريخ في النهاية. لا شيء منها يُقص.
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -274,7 +274,7 @@ private fun PaymentCard(r: PaymentRecord, icon: androidx.compose.ui.graphics.Ima
                         }
                     }
                     Spacer(Modifier.weight(1f))
-                    Text("\u2066" + r.date + "\u2069", style = MaterialTheme.typography.bodySmall, color = colors.textMuted, maxLines = 1, softWrap = false)
+                    Text("\u2066" + r.date.substring(8, 10) + "/" + r.date.substring(5, 7) + "\u2069", style = MaterialTheme.typography.bodySmall, color = colors.textMuted, maxLines = 1, softWrap = false)
                 }
                 if (inLedger) {
                     Text(stringResource(R.string.home_in_ledger), style = MaterialTheme.typography.bodySmall, color = colors.textMuted, modifier = Modifier.testTag("in-ledger-${r.id}"))
@@ -351,6 +351,13 @@ private fun Step(number: Int, @StringRes text: Int) {
 }
 
 /** لون ثابت لكل تطبيق دفع، ليُعرف من النظرة الأولى. */
+/** «110000» ⇒ «110 000» (والكسر يبقى): مثل «دفتر البنوك». */
+private fun groupedAmount(text: String): String {
+    val units = text.substringBefore('.')
+    val rest = text.substringAfter('.', "")
+    return units.reversed().chunked(3).joinToString(" ").reversed() + if (rest.isEmpty()) "" else ".$rest"
+}
+
 private fun providerColor(p: String) = androidx.compose.ui.graphics.Color(
     when (p) {
         "BANKILY" -> 0xFFE0A800

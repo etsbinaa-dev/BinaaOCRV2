@@ -33,7 +33,7 @@
     <string name="guard_names_off">لمعرفة اسم المرسل تلقائيًا: فعّل Binaa OCR V2 في «الوصول إلى الإشعارات» (يقرأ إشعارات واتساب وتطبيقات البنوك فقط). إن ظهر «إعداد مقيّد»: معلومات التطبيق ← ⋮ ← «السماح بالإعدادات المقيّدة».</string>
     <string name="guard_names_enable">تفعيل أسماء المرسلين</string>
     <string name="guard_names_on">👤 أسماء المرسلين ودفتر البنوك: مفعّلان.</string>
-    <string name="ledger_title">📒 دفتر البنوك — لم يُغلق (%1$d) · ⁦%2$s MRU⁩</string>
+    <string name="ledger_title">📒 دفتر البنوك — لم يُغلق (%1$d)</string>
     <string name="ledger_needs_listener">يعمل بعد تفعيل «أسماء المرسلين» في بطاقة الحارس: يقرأ إشعارات تطبيقات البنوك (بنكيلي، BIM، السداد، مصرفي، Click، BCI).</string>
     <string name="ledger_empty">كل التحويلات الواردة مُغلقة ✅ لا شيء متراكم.</string>
     <string name="ledger_done">✓ أدخلته</string>
@@ -62,11 +62,12 @@
     <string name="ledger_channel">دفتر البنوك: تحويلات جديدة</string>
     <string name="ledger_notify_in">📒 تحويل وارد — %1$s</string>
     <string name="ledger_notify_out">↑ صادر منك — %1$s</string>
+    <string name="ledger_deposit">💵 إيداع</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>
-    <string name="ledger_sync_on">🔗 مربوط بتطبيق بناء — آخر إرسال %1$s. ما طابق فاتورة بنك يُغلق وحده.</string>
-    <string name="ledger_sync_pending">🔗 مربوط بتطبيق بناء — بانتظار أول إرسال…</string>
+    <string name="ledger_sync_on">🔗 تطبيق بناء · %1$s</string>
+    <string name="ledger_sync_pending">🔗 تطبيق بناء · بانتظار أول إرسال…</string>
     <string name="ledger_sync_error">🔗 تطبيق بناء: %1$s</string>
     <string name="link_ok">🔗 رُبط Binaa OCR بتطبيق بناء</string>
     <string name="link_bad">رابط الربط غير صالح</string>

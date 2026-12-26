@@ -84,7 +84,7 @@ fun BankLedgerCard(
             .testTag("bank-ledger"),
     ) {
         Text(
-            stringResource(R.string.ledger_title, open.size, grouped(open.sumOf { it.cents } / 100)),
+            stringResource(R.string.ledger_title, open.size),
             style = MaterialTheme.typography.titleMedium,
             color = colors.text,
         )
@@ -165,7 +165,7 @@ fun BankLedgerCard(
                     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(
-                                (if (e.outgoing) "↑ " else "") + providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—") + " · \u2066" +
+                                (if (e.outgoing) "↑ " else "") + providerName(e.provider) + " · " + whoOf(e) + " · \u2066" +
                                     d.dayOfMonth.toString().padStart(2, '0') + "/" + d.monthValue.toString().padStart(2, '0') + " " +
                                     d.hour.toString().padStart(2, '0') + ":" + d.minute.toString().padStart(2, '0') + "\u2069",
                                 style = MaterialTheme.typography.bodySmall,
@@ -241,7 +241,7 @@ fun BankLedgerCard(
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            providerName(e.provider) + " · " + (e.name ?: e.phone ?: "—"),
+                            whoOf(e),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.text,
                             modifier = Modifier.weight(1f),
@@ -339,6 +339,10 @@ fun BankLedgerCard(
         )
     }
 }
+
+/** من؟ الاسم، وإلا الرقم، وإلا «💵 إيداع» (إيداع من نقطة البنك بلا مرسل) مع رقم المعاملة إن وُجد. */
+@Composable
+private fun whoOf(e: BankEntry): String = e.name ?: e.phone ?: (stringResource(R.string.ledger_deposit) + (e.ref?.let { " · \u2066$it\u2069" } ?: ""))
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
