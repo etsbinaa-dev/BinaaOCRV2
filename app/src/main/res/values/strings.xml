@@ -49,7 +49,6 @@
     <string name="ledger_closed_auto">🛒 شراء مباشر · تلقائي (إيصال مطابق)</string>
     <string name="ledger_closed_matched">🔗 مسجّل في تطبيق بناء</string>
     <string name="ledger_reopen">↩ إعادة فتح</string>
-    <string name="ledger_bank_open">لم يُغلق (%1$d)</string>
     <string name="ledger_settle">🧾 تسوية</string>
     <string name="ledger_settle_title">تسوية %1$s؟</string>
     <string name="ledger_settle_body">بعد ضبط حساباته: يُمسح كل ما فيه حتى الآن (%1$d سطرًا) ويبدأ من الصفر. لا أرشيف ولا رجوع. البنوك الأخرى لا تتغير.</string>
@@ -68,6 +67,8 @@
     <string name="ledger_ref_short">رقم %1$s</string>
     <string name="ledger_habit_direct">💡 عادةً شراء مباشر (%1$d مرات)</string>
     <string name="ledger_habit_done">💡 عادةً دين يُدخل (%1$d مرات)</string>
+    <string name="ledger_closed_auto_guard">🛒 شراء مباشر · تلقائي (إيصال الحارس %1$s)</string>
+    <string name="ledger_closed_auto_saved">🛒 شراء مباشر · تلقائي (إيصال: %1$s)</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>

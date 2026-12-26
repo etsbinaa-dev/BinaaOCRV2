@@ -31,6 +31,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -177,22 +179,34 @@ fun BankLedgerCard(
                             Text("\u2066" + grouped(e.cents / 100) + " MRU\u2069", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = colors.text)
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            // تلقائي: أي إيصال أغلقه («إيصال الحارس 13:35» أو «إيصال محفوظ: الاسم»)، لتعرف لماذا.
+                            val reason = if (e.state == BankEntry.AUTO) BankLedger.autoReason(context, e.id) else null
                             Text(
-                                stringResource(
-                                    when (e.state) {
-                                        BankEntry.DONE -> R.string.ledger_closed_done
-                                        BankEntry.DIRECT -> R.string.ledger_closed_direct
-                                        BankEntry.AUTO -> R.string.ledger_closed_auto
-                                        BankEntry.OUT_DONE -> R.string.ledger_closed_out_done
-                                        BankEntry.OUT_SKIP -> R.string.ledger_closed_out_skip
-                                        else -> R.string.ledger_closed_matched
-                                    },
-                                ),
+                                when {
+                                    reason?.startsWith("G|") == true -> stringResource(
+                                        R.string.ledger_closed_auto_guard,
+                                        reason.removePrefix("G|").toLongOrNull()?.let { timeText(it) } ?: "",
+                                    )
+                                    reason?.startsWith("S|") == true -> stringResource(R.string.ledger_closed_auto_saved, reason.removePrefix("S|"))
+                                    else -> stringResource(
+                                        when (e.state) {
+                                            BankEntry.DONE -> R.string.ledger_closed_done
+                                            BankEntry.DIRECT -> R.string.ledger_closed_direct
+                                            BankEntry.AUTO -> R.string.ledger_closed_auto
+                                            BankEntry.OUT_DONE -> R.string.ledger_closed_out_done
+                                            BankEntry.OUT_SKIP -> R.string.ledger_closed_out_skip
+                                            else -> R.string.ledger_closed_matched
+                                        },
+                                    )
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = colors.textMuted,
+                                modifier = Modifier.weight(1f),
                             )
                             if (e.state != BankEntry.MATCHED) {
-                                OutlinedButton(
+                                val reopenLabel = stringResource(R.string.ledger_reopen)
+                                // «↩» صغير في آخر السطر (مثل الأرشيف)، لا زر كبير.
+                                TextButton(
                                     onClick = {
                                         val receipt = links[e.id]
                                         val wasDone = e.state == BankEntry.DONE || e.state == BankEntry.AUTO
@@ -200,8 +214,9 @@ fun BankLedgerCard(
                                         entries = BankLedger.all(context)
                                         if (wasDone && receipt?.status == PaymentStatus.ARCHIVED) onReceiptRestored(receipt.id)
                                     },
-                                    modifier = Modifier.testTag("ledger-reopen-${e.id}"),
-                                ) { Text(stringResource(R.string.ledger_reopen)) }
+                                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
+                                    modifier = Modifier.testTag("ledger-reopen-${e.id}").semantics { contentDescription = reopenLabel },
+                                ) { Text("↩", style = MaterialTheme.typography.titleMedium, color = colors.textMuted) }
                             }
                         }
                     }
@@ -230,8 +245,8 @@ fun BankLedgerCard(
             Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().testTag("ledger-bank-$bank"), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    // بنك واحد: العدد في العنوان أصلًا، فلا يُكرر هنا.
-                    providerName(bank) + if (banks.size == 1) "" else " · " + if (bankOpen.isEmpty()) "✅" else stringResource(R.string.ledger_bank_open, bankOpen.size),
+                    // العدد في العنوان وفي زر البنك أصلًا، فلا يُكرر هنا.
+                    providerName(bank),
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.text,
                     modifier = Modifier.weight(1f),
