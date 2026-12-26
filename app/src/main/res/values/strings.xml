@@ -143,7 +143,7 @@
     <string name="field_not_found">غير موجود</string>
     <string name="field_unsupported">تطبيق غير مدعوم بعد</string>
     <string name="provider_bankily">بنكيلي</string>
-    <string name="provider_bimbank">BIMBANK</string>
+    <string name="provider_bimbank">بيم بنك</string>
     <string name="provider_sedad">السداد</string>
     <string name="provider_bcipay">BCI Pay</string>
     <string name="provider_masrvi">مصرفي</string>
