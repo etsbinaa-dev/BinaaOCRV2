@@ -353,7 +353,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
             Text(
                 // الاتجاه في المبلغ نفسه (مثل كشف الحساب): وارد «+» أخضر، صادر «−» أحمر.
                 "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 100) + " MRU\u2069",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (out) OUT_AMOUNT else IN_AMOUNT,
             )
