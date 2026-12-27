@@ -95,6 +95,7 @@ fun MainScreen(
     onDelete: (PaymentRecord) -> Unit,
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
+    onCheckUpdate: ((Boolean) -> Unit) -> Unit = {},
 ) {
     val context = LocalContext.current
     val colors = Binaa.colors
@@ -160,7 +161,7 @@ fun MainScreen(
             when (page) {
                 Page.LEDGER -> LedgerPage(state, entries, links, reload, onEntered, onOpen, onDelete)
                 Page.CLOSED -> ClosedPage(state, entries, links, reload, onRestore, onOpen, onDelete)
-                Page.SETTINGS -> SettingsPage(entries, unparsed, synced, listening, reload) { unparsed = emptyList() }
+                Page.SETTINGS -> SettingsPage(entries, unparsed, synced, listening, reload, onCheckUpdate) { unparsed = emptyList() }
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -637,6 +638,7 @@ private fun SettingsPage(
     synced: Pair<Long, String?>,
     listening: Boolean,
     reload: () -> Unit,
+    onCheckUpdate: ((Boolean) -> Unit) -> Unit,
     onClearUnparsed: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -717,7 +719,15 @@ private fun SettingsPage(
         }
     }
     Spacer(Modifier.height(12.dp))
-    Text("\u2066" + BuildConfig.VERSION_NAME + "\u2069", style = MaterialTheme.typography.labelSmall, color = colors.textMuted)
+    // 🔄 تحقق من التحديث الآن: إن وُجد يظهر الشريط في الأعلى؛ وإلا رسالة «نسختك الأحدث».
+    val upToDate = stringResource(R.string.update_none)
+    val found = stringResource(R.string.update_found)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("\u2066" + BuildConfig.VERSION_NAME + "\u2069", style = MaterialTheme.typography.labelSmall, color = colors.textMuted, modifier = Modifier.weight(1f))
+        TextButton(onClick = {
+            onCheckUpdate { newer -> android.widget.Toast.makeText(context, if (newer) found else upToDate, android.widget.Toast.LENGTH_LONG).show() }
+        }, modifier = Modifier.testTag("check-update")) { Text(stringResource(R.string.update_check_now), color = colors.brand) }
+    }
 
     settling?.let { b ->
         val inBank = entries.filter { it.provider == b }

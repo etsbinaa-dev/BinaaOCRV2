@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
                     onDelete = viewModel::requestDelete,
                     onConfirmDelete = viewModel::confirmDelete,
                     onCancelDelete = viewModel::cancelDelete,
+                    onCheckUpdate = viewModel::checkUpdateNow,
                 )
             }
         }
