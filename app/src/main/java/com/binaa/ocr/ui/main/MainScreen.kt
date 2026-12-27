@@ -345,7 +345,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.text,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).clickable { editing = true }.testTag("name-${e.id}"),
             )
@@ -353,7 +353,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
             Text(
                 // الاتجاه في المبلغ نفسه (مثل كشف الحساب): وارد «+» أخضر، صادر «−» أحمر.
                 "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 100) + " MRU\u2069",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (out) OUT_AMOUNT else IN_AMOUNT,
             )
@@ -854,9 +854,8 @@ private fun dominantColor(icon: androidx.compose.ui.graphics.ImageBitmap): Color
 private fun BankMark(name: String, icon: androidx.compose.ui.graphics.ImageBitmap?, color: Color) {
     if (icon != null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(bitmap = icon, contentDescription = null, modifier = Modifier.height(24.dp).width(24.dp).clip(MaterialTheme.shapes.small))
-            Spacer(Modifier.width(4.dp))
-            Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Binaa.colors.text)
+            // الأيقونة وحدها تكفي (مع الشريط الملوّن): المكان للاسم كاملًا.
+            Image(bitmap = icon, contentDescription = name, modifier = Modifier.height(26.dp).width(26.dp).clip(MaterialTheme.shapes.small))
         }
     } else {
         Badge(name, color)
