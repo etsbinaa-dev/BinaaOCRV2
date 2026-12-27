@@ -12,6 +12,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -44,6 +46,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -297,7 +301,7 @@ private fun LedgerPage(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEach { item ->
             when (item) {
-                is Item.Entry -> EntryCard(item.e, links[item.e.id], reload, onEntered, onOpen)
+                is Item.Entry -> EntryCard(item.e, links[item.e.id], state.icons[item.e.provider], reload, onEntered, onOpen)
                 is Item.Receipt -> ReceiptCard(item.r, state.icons[item.r.provider], onEntered, onOpen, onDelete)
             }
         }
@@ -306,7 +310,7 @@ private fun LedgerPage(
 
 /** بطاقة تحويل: البنك والوقت والمبلغ، ثم الاسم، ثم التفاصيل، ثم الأزرار. */
 @Composable
-private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit, onEntered: (String) -> Unit, onOpen: (PaymentRecord) -> Unit) {
+private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.compose.ui.graphics.ImageBitmap?, reload: () -> Unit, onEntered: (String) -> Unit, onOpen: (PaymentRecord) -> Unit) {
     val context = LocalContext.current
     val colors = Binaa.colors
     val out = e.state == BankEntry.OUT
@@ -314,20 +318,26 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
     val ageH = (System.currentTimeMillis() - e.at) / 3_600_000L
     val habit = remember(e.name, e.state) { BankLedger.habitOf(context, e.name) }
     val hint = if (out) null else BankLedger.suggestion(habit.first, habit.second)
-    Column(
+    // بنظرة واحدة: الشريط وأيقونة البنك بلونه الرسمي = أي بنك؛ الخلفية والشارة = وارد (أبيض، أخضر) أم صادر (رمادي).
+    val bank = bankColor(e.provider, icon)
+    Row(
         Modifier
             .fillMaxWidth()
-            // الاتجاه بلون البطاقة: صادر ذهبي باهت، وارد أخضر باهت.
-            .background(if (out) colors.outgoingTint else colors.incomingTint, MaterialTheme.shapes.large)
-            .border(1.dp, if (ageH >= 12 || out) colors.uncertainBorder else colors.divider, MaterialTheme.shapes.large)
-            .padding(horizontal = 12.dp, vertical = 9.dp)
+            .height(IntrinsicSize.Min)
+            .clip(MaterialTheme.shapes.large)
+            .background(if (out) OUT_BG else colors.card)
+            .border(1.dp, if (ageH >= 12) colors.uncertainBorder else colors.divider, MaterialTheme.shapes.large)
             .testTag("entry-${e.id}"),
+    ) {
+    Box(Modifier.width(7.dp).fillMaxHeight().background(bank))
+    Column(
+        Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         // بطاقة مضغوطة: السطر الأول البنك والاسم والمبلغ؛ الثاني الاتجاه والوقت؛ ثم الأزرار.
         var editing by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Badge(providerLabel(e.provider), badgeColor(e.provider))
+            BankMark(providerLabel(e.provider), icon, bank)
             Spacer(Modifier.width(8.dp))
             Text(
                 (e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(if (e.outgoing) R.string.v3_transfer_no_name else R.string.ledger_deposit)) +
@@ -371,11 +381,13 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                (if (out) stringResource(R.string.v3_out) else stringResource(R.string.v3_in)) + "  ",
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.SemiBold,
-                color = if (out) colors.uncertainBorder else colors.found,
+                if (out) stringResource(R.string.v3_out) else stringResource(R.string.v3_in),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier.background(if (out) OUT_BUTTON else colors.found, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 2.dp).testTag("dir-${e.id}"),
             )
+            Spacer(Modifier.width(8.dp))
             Text(
                 "\u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
                     t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069" +
@@ -433,7 +445,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
         val direct = { BankLedger.setState(context, e.id, BankEntry.DIRECT); reload() }
         Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (out) {
-                // زر الصادر بلون ذهبي: يُميَّز عن «أدخلته» الوارد بنظرة.
+                // زر الصادر رمادي داكن: يُميَّز عن «أدخلته» الوارد بنظرة.
                 Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true, color = OUT_BUTTON)
             } else if (hint == BankEntry.DIRECT) {
                 Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
@@ -443,6 +455,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
                 Secondary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
             }
         }
+    }
     }
 }
 
@@ -778,25 +791,79 @@ private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier, com
     }
 }
 
-/** زر «أدخلته» للصادر: ذهبي داكن (أبيض فوقه). */
-private val OUT_BUTTON = Color(0xFF9A6B12)
+/** الصادر بلون محايد لا يستعمله أي بنك: خلفية رمادية فاتحة، وزر وشارة رمادي داكن. */
+private val OUT_BG = Color(0xFFEEF0F2)
+private val OUT_BUTTON = Color(0xFF455A64)
 
-private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
+/** لون البنك الرسمي: من أيقونة تطبيقه على الهاتف إن وُجدت، وإلا لون قريب منه. */
+@Composable
+private fun bankColor(p: String, icon: androidx.compose.ui.graphics.ImageBitmap?): Color =
+    remember(p, icon) { icon?.let { dominantColor(it) } ?: officialColor(p) }
 
-private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED, BankEntry.OUT_DONE, BankEntry.OUT_SKIP)
-
-/** لون شارة البنك (أبيض فوقه). */
-private fun badgeColor(p: String) = Color(
+private fun officialColor(p: String) = Color(
     when (p) {
-        "BANKILY" -> 0xFF1E7B5C
-        "MASRVI" -> 0xFF8B2C14
-        "SEDAD" -> 0xFF7A6A1E
-        "BIMBANK" -> 0xFFC24A00
+        "BANKILY" -> 0xFFF2B705
+        "MASRVI" -> 0xFFC62828
+        "SEDAD" -> 0xFFA8862C
+        "BIMBANK" -> 0xFFE35205
         "BCIPAY" -> 0xFF3B2A8C
         "CLICK" -> 0xFF1A6F86
         else -> 0xFF546E7A
     },
 )
+
+/** أكثر لون مشبَّع في الأيقونة (يُهمل الأبيض والرمادي والشفاف). */
+private fun dominantColor(icon: androidx.compose.ui.graphics.ImageBitmap): Color? = runCatching {
+    val bm = icon.asAndroidBitmap()
+    val buckets = IntArray(24)
+    val sums = Array(24) { FloatArray(3) }
+    val hsv = FloatArray(3)
+    val step = maxOf(1, bm.width / 24)
+    var y = 0
+    while (y < bm.height) {
+        var x = 0
+        while (x < bm.width) {
+            val c = bm.getPixel(x, y)
+            if (android.graphics.Color.alpha(c) > 200) {
+                android.graphics.Color.colorToHSV(c, hsv)
+                if (hsv[1] > 0.35f && hsv[2] > 0.3f) {
+                    val b = (hsv[0] / 15f).toInt().coerceIn(0, 23)
+                    buckets[b]++
+                    sums[b][0] += android.graphics.Color.red(c).toFloat()
+                    sums[b][1] += android.graphics.Color.green(c).toFloat()
+                    sums[b][2] += android.graphics.Color.blue(c).toFloat()
+                }
+            }
+            x += step
+        }
+        y += step
+    }
+    val best = buckets.indices.maxByOrNull { buckets[it] } ?: return@runCatching null
+    if (buckets[best] < 4) return@runCatching null
+    val n = buckets[best].toFloat()
+    Color(sums[best][0] / n / 255f, sums[best][1] / n / 255f, sums[best][2] / n / 255f)
+}.getOrNull()
+
+/** أيقونة البنك الحقيقية واسمه بلونه، أو شارة ملوّنة إن لم يكن تطبيقه مثبتًا. */
+@Composable
+private fun BankMark(name: String, icon: androidx.compose.ui.graphics.ImageBitmap?, color: Color) {
+    if (icon != null) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Image(bitmap = icon, contentDescription = null, modifier = Modifier.height(24.dp).width(24.dp).clip(MaterialTheme.shapes.small))
+            Spacer(Modifier.width(4.dp))
+            Text(name, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = Binaa.colors.text)
+        }
+    } else {
+        Badge(name, color)
+    }
+}
+
+private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
+
+private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED, BankEntry.OUT_DONE, BankEntry.OUT_SKIP)
+
+/** لون شارة البنك: لونه الرسمي. */
+private fun badgeColor(p: String) = officialColor(p)
 
 private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
