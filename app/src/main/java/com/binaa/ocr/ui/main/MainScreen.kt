@@ -317,8 +317,9 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
     Column(
         Modifier
             .fillMaxWidth()
-            .background(colors.card, MaterialTheme.shapes.large)
-            .border(1.dp, if (ageH >= 12) colors.uncertainBorder else colors.divider, MaterialTheme.shapes.large)
+            // الاتجاه بلون البطاقة: صادر ذهبي باهت، وارد أخضر باهت.
+            .background(if (out) colors.outgoingTint else colors.incomingTint, MaterialTheme.shapes.large)
+            .border(1.dp, if (ageH >= 12 || out) colors.uncertainBorder else colors.divider, MaterialTheme.shapes.large)
             .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("entry-${e.id}"),
         verticalArrangement = Arrangement.spacedBy(3.dp),
@@ -432,7 +433,8 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
         val direct = { BankLedger.setState(context, e.id, BankEntry.DIRECT); reload() }
         Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (out) {
-                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
+                // زر الصادر بلون ذهبي: يُميَّز عن «أدخلته» الوارد بنظرة.
+                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true, color = OUT_BUTTON)
             } else if (hint == BankEntry.DIRECT) {
                 Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
                 Primary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
@@ -751,11 +753,11 @@ private fun Badge(text: String, color: Color) {
 }
 
 @Composable
-private fun Primary(text: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false) {
+private fun Primary(text: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false, color: Color? = null) {
     val colors = Binaa.colors
     Button(
         onClick = onClick,
-        colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
+        colors = ButtonDefaults.buttonColors(containerColor = color ?: colors.brand),
         shape = MaterialTheme.shapes.medium,
         contentPadding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 2.dp) else ButtonDefaults.ContentPadding,
         modifier = modifier.height(if (compact) 38.dp else 48.dp),
@@ -775,6 +777,9 @@ private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier, com
         Text(text, color = Binaa.colors.text, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
     }
 }
+
+/** زر «أدخلته» للصادر: ذهبي داكن (أبيض فوقه). */
+private val OUT_BUTTON = Color(0xFF9A6B12)
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
