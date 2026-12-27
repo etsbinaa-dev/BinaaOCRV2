@@ -266,7 +266,7 @@ private fun LedgerPage(
     val items: List<Item> = (
         entries.filter { it.state == BankEntry.OPEN || it.state == BankEntry.OUT }.map { Item.Entry(it) } +
             state.pending.filter { it.id !in linked }.map { Item.Receipt(it) }
-        ).sortedBy { it.at }
+        ).sortedByDescending { it.at } // الأحدث أولًا
     var bank by rememberSaveable { mutableStateOf<String?>(null) }
     val banks = items.mapNotNull { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
     if (banks.size > 1) {
@@ -340,12 +340,44 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
                 color = if (out) colors.text else colors.brand,
             )
         }
-        Text(
-            e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(R.string.ledger_deposit),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.text,
-        )
+        // الاسم، ولمسه يفتح «✏️» لكتابة اسم بيدك (إيداع بلا اسم، أو تصحيح).
+        var editing by remember { mutableStateOf(false) }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { editing = true }.testTag("name-${e.id}")) {
+            Text(
+                e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(R.string.ledger_deposit),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.text,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Text(
+                if (e.name == null) "  " + stringResource(R.string.v3_add_name) else "  ✏️",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.brand,
+            )
+        }
+        if (editing) {
+            var text by remember { mutableStateOf(e.name.orEmpty()) }
+            AlertDialog(
+                onDismissRequest = { editing = false },
+                title = { Text(stringResource(R.string.v3_name_title)) },
+                text = {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(60) },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.v3_name_hint)) },
+                        modifier = Modifier.testTag("name-field"),
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { BankLedger.setName(context, e.id, text); editing = false; reload() }, modifier = Modifier.testTag("name-save")) {
+                        Text(stringResource(R.string.v3_name_save), color = colors.brand)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "\u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +

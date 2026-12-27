@@ -346,6 +346,13 @@ object BankLedger {
         if (state != BankEntry.OPEN && state != BankEntry.OUT) LedgerNotifier.cancel(context, id)
     }
 
+    /** ✏️ اسم يكتبه المالك بيده (إيداع بلا اسم، أو تصحيح). فارغ ⇒ بلا اسم. */
+    @Synchronized
+    fun setName(context: Context, id: String, name: String) {
+        val clean = name.trim().replace(Regex("\\s+"), " ").take(60).ifEmpty { null }
+        write(context, all(context).map { if (it.id == id) it.copy(name = clean) else it })
+    }
+
     private fun write(context: Context, list: List<BankEntry>) {
         val now = System.currentTimeMillis()
         val arr = JSONArray()
