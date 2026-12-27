@@ -83,6 +83,8 @@ object BankLedger {
     // الصادر: اسم المستفيد إن وُجد
     private val BENEFICIARY = Regex("""(?:B[ée]n[ée]ficiaire|المستفيد)\s*:?\s*([^,\n:]+?)(?:\s*,\s*(\d+))?\s*(?:\n|$|,|\.)""", RegexOption.IGNORE_CASE)
     private val TO_NAME = Regex("""(?:إلى|à)\s+([^\d\n.,]{2,40}?)\s*(?:\(?\s*(\d{8})\s*\)?)""", RegexOption.IGNORE_CASE)
+    // السداد: «أرسلتم مبلغ 400.0 أوقية جديدة لصالح الاسم ( 12345678 )»
+    private val LISALIH = Regex("""لصالح\s+([^()\n]{2,60}?)\s*\(\s*(\d{8})\s*\)""")
     private val PURCHASE = Regex("""تسديد\s+مشتريات|paiement""", RegexOption.IGNORE_CASE)
     private val TOPUP = Regex("""شحن\s+بطاق""")
     private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
@@ -115,6 +117,7 @@ object BankLedger {
             when {
                 BENEFICIARY.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
                 TO_NAME.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
+                LISALIH.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2] } != null -> Unit
                 TOPUP.containsMatchIn(t) -> outName = "شحن بطاقة"
                 PURCHASE.containsMatchIn(t) -> outName = "مشتريات"
             }

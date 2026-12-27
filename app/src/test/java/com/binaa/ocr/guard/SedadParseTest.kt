@@ -12,4 +12,12 @@ class SedadParseTest {
         assertEquals(250_000L, e?.cents)
         assertEquals("تعبئة من BMI", e?.name)
     }
+
+    @Test fun sedadEnvoiIsOutgoingWithPayeeAndPhone() {
+        val e = BankLedger.parse("mr.digi.sedad", "ENVOI", "أرسلتم مبلغ 400.0 أوقية جديدة لصالح عميل تجريبي ( 20000000 )", 1_766_000_000_000)
+        assertEquals(BankEntry.OUT, e?.state)
+        assertEquals(40_000L, e?.cents)
+        assertEquals("عميل تجريبي", e?.name)
+        assertEquals("20000000", e?.phone)
+    }
 }
