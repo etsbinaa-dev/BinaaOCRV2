@@ -156,7 +156,7 @@ fun MainScreen(
                 .padding(horizontal = 14.dp),
         ) {
             Spacer(Modifier.height(14.dp))
-            Header(state, synced, listening) { page = Page.SETTINGS }
+            Header(state, synced, listening, onSettingsPage = page == Page.SETTINGS) { page = Page.SETTINGS }
             Spacer(Modifier.height(10.dp))
             when (page) {
                 Page.LEDGER -> LedgerPage(state, entries, links, reload, onEntered, onOpen, onDelete)
@@ -196,7 +196,7 @@ fun MainScreen(
 
 /** العنوان، وسطر حالة صغير، وشريط «نسخة جديدة» إن وُجدت. */
 @Composable
-private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boolean, onSettings: () -> Unit) {
+private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boolean, onSettingsPage: Boolean = false, onSettings: () -> Unit) {
     val colors = Binaa.colors
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -213,7 +213,8 @@ private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boo
         else -> stringResource(R.string.ledger_sync_pending)
     }
     val warn = guardOff || !listening || !BankSync.linked(context) || synced.second != null
-    Text(
+    // في الإعدادات بطاقة «تطبيق بناء» تقول الحالة نفسها: لا تكرار (إلا تنبيه يحتاج إجراء).
+    if (warn || !onSettingsPage) Text(
         status,
         style = MaterialTheme.typography.bodySmall,
         color = if (warn) colors.uncertainBorder else colors.textMuted,
@@ -669,7 +670,11 @@ private fun SettingsPage(
             when {
                 !BankSync.linked(context) -> stringResource(R.string.ledger_sync_off)
                 synced.second != null -> stringResource(R.string.ledger_sync_error, synced.second!!)
-                synced.first > 0 -> stringResource(R.string.ledger_sync_on, clock(synced.first))
+                synced.first > 0 -> stringResource(
+                    R.string.v3_binaa_status,
+                    clock(synced.first),
+                    entries.count { it.state == BankEntry.MATCHED && it.at >= java.time.LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() },
+                )
                 else -> stringResource(R.string.ledger_sync_pending)
             },
             style = MaterialTheme.typography.bodySmall,
@@ -693,7 +698,7 @@ private fun SettingsPage(
                         color = colors.textMuted,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = { settling = b }, modifier = Modifier.testTag("settle-$b")) { Text(stringResource(R.string.ledger_settle), color = colors.error) }
+                    TextButton(onClick = { settling = b }, modifier = Modifier.testTag("settle-$b")) { Text(stringResource(R.string.ledger_settle), color = colors.textMuted) }
                 }
             }
         }

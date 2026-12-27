@@ -91,7 +91,8 @@
     <string name="v3_closed_empty">لا شيء مغلق في آخر 7 أيام.</string>
     <string name="v3_archived_receipts">📎 إيصالات مؤرشفة (%1$d)</string>
     <string name="v3_settings_notices">🔔 قراءة إشعارات البنوك</string>
-    <string name="v3_listener_on">✅ مفعّلة: كل تحويل من بنكيلي ومصرفي والسداد وBIM وClick وBCI يدخل الدفتر وحده.</string>
+    <string name="v3_listener_on">✅ مفعّلة</string>
+    <string name="v3_binaa_status">✅ مربوط · آخر إرسال %1$s · بيع مباشر أُغلق اليوم: %2$d</string>
     <string name="v3_settings_binaa">🔗 تطبيق بناء</string>
     <string name="v3_settings_settle">🧾 التسوية</string>
     <string name="v3_settle_help">بعد ضبط حساب بنك في المحاسبة: «تسوية» تمسح كل ما فيه وتبدأ من الصفر.</string>
