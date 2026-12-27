@@ -92,6 +92,7 @@
     <string name="v3_settle_help">بعد ضبط حساب بنك في المحاسبة: «تسوية» تمسح كل ما فيه وتبدأ من الصفر.</string>
     <string name="v3_settle_lines">%1$d سطرًا</string>
     <string name="v3_unparsed_none">لا شيء. كل إشعارات البنوك مفهومة ✅</string>
+    <string name="v3_transfer_no_name">تحويل (بلا اسم المستفيد)</string>
     <string name="v3_add_name">✏️ أضف الاسم</string>
     <string name="v3_name_title">اسم صاحب الدفعة</string>
     <string name="v3_name_hint">مثلًا: محمد سالم</string>
