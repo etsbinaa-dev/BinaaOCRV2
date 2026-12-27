@@ -74,6 +74,7 @@ import com.binaa.ocr.intake.providerLabel
 import com.binaa.ocr.ui.home.HomeState
 import com.binaa.ocr.ui.theme.Binaa
 import java.time.Instant
+import kotlinx.coroutines.launch
 import java.time.ZoneId
 
 /** الصفحات الثلاث في أسفل الشاشة. */
@@ -218,17 +219,33 @@ private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boo
         modifier = if (warn) Modifier.clickable(onClick = onSettings).padding(vertical = 4.dp) else Modifier.padding(vertical = 4.dp),
     )
     state.update?.let { u ->
+        // ⬆️ ضغطة: ينزّل التحديث داخل التطبيق ثم نافذة «تثبيت». فشل التنزيل ⇒ يفتح الرابط في المتصفح كما كان.
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        var downloading by remember { mutableStateOf(false) }
+        val allowFirst = stringResource(R.string.update_allow_first)
         Spacer(Modifier.height(6.dp))
         Text(
-            stringResource(R.string.update_banner, u.build),
+            if (downloading) stringResource(R.string.update_downloading) else stringResource(R.string.update_banner, u.build),
             style = MaterialTheme.typography.titleSmall,
             color = colors.onBrand,
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.brand, MaterialTheme.shapes.medium)
-                .clickable {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                .clickable(enabled = !downloading) {
+                    if (!com.binaa.ocr.update.UpdateInstaller.canInstall(context)) {
+                        android.widget.Toast.makeText(context, allowFirst, android.widget.Toast.LENGTH_LONG).show()
+                        com.binaa.ocr.update.UpdateInstaller.openPermissionSettings(context)
+                        return@clickable
+                    }
+                    downloading = true
+                    scope.launch {
+                        val apk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.binaa.ocr.update.UpdateInstaller.download(context, u.url) }
+                        downloading = false
+                        if (apk != null) {
+                            runCatching { com.binaa.ocr.update.UpdateInstaller.install(context, apk) }
+                        } else {
+                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }
                     }
                 }
                 .padding(horizontal = 14.dp, vertical = 12.dp)

@@ -7,7 +7,7 @@
         وREAD_MEDIA_IMAGES + RECEIVE_BOOT_COMPLETED لـ«الحارس» فقط (قرار المالك: يلتقط إيصالات WhatsApp وحده
         بلا مشاركة يدوية، ولا يعمل قبل أن يمنح المالك إذن الصور بنفسه).
         - INTERNET لإرسال «دفتر البنوك» فقط إلى تطبيق بناء (قرار المالك 24/12): البنك والمبلغ والمرسل والوقت، بلا صور.
-          وقراءة قائمة النسخ المنشورة (العامة) على GitHub لشريط «نسخة جديدة» (قرار المالك 26/12)، بلا إرسال أي بيانات.
+          وقراءة قائمة النسخ المنشورة (العامة) على GitHub لشريط «نسخة جديدة» وتنزيلها (قرار المالك 26/12 و27/12)، بلا إرسال أي بيانات.
           قراءة الصور والإيصالات تبقى على الهاتف كلها.
         - لا READ_EXTERNAL_STORAGE ولا منتقي صور.
         CI يرفض أي APK إصدار تظهر فيه صلاحية ممنوعة (حتى لو أضافتها مكتبة).
@@ -19,6 +19,8 @@
         وبدونهما لا يستطيع ذلك المكوّن إرسال أي شيء.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- ⬆️ تحديث بضغطتين (قرار المالك 27/12): فتح نافذة «تثبيت» لنسخة التحديث المنزّلة. أندرويد يسأل المالك عنها بنفسه. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
     <!-- إشعار صامت واحد بعدد الدفعات «للإدخال»: هو ما يُظهر الرقم على أيقونة التطبيق. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -124,6 +126,15 @@
             </intent-filter>
         </receiver>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_paths" />
+        </provider>
     </application>
 
 </manifest>
