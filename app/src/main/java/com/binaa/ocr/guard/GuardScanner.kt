@@ -150,6 +150,8 @@ class GuardScanner(private val context: Context) {
         val bitmap = decode(uri) ?: return null
         return try {
             val document = ocr.read(bitmap)
+            // لقطة للوحة الإشعارات أو لشاشات Binaa OCR (دليل يرسله المالك): ليست إيصالًا.
+            if (source == Source.SCREENSHOT && NotAReceipt.matches(document.lines.map { it.text })) return null
             // لقطة الشاشة قد تحمل رأس WhatsApp (فيه تاريخ الرسالة): يُتجاهل أعلاها كما في الاستلام.
             val top = if (source == Source.SCREENSHOT) (bitmap.height * HEADER_FALLBACK).toInt() else 0
             ReceiptReader.read(document, top).takeIf {
