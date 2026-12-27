@@ -351,10 +351,11 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "\u2066" + grouped(e.cents / 100) + " MRU\u2069",
+                // الاتجاه في المبلغ نفسه (مثل كشف الحساب): وارد «+» أخضر، صادر «−» أحمر.
+                "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 100) + " MRU\u2069",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = if (out) colors.text else colors.brand,
+                color = if (out) OUT_AMOUNT else IN_AMOUNT,
             )
         }
         if (editing) {
@@ -794,6 +795,10 @@ private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier, com
 /** الصادر بلون محايد لا يستعمله أي بنك: خلفية رمادية فاتحة، وزر وشارة رمادي داكن. */
 private val OUT_BG = Color(0xFFEEF0F2)
 private val OUT_BUTTON = Color(0xFF455A64)
+
+/** لون المبلغ: وارد أخضر، صادر أحمر (كما في كشوف الحساب). */
+private val IN_AMOUNT = Color(0xFF1B7F3B)
+private val OUT_AMOUNT = Color(0xFFC62828)
 
 /** لون البنك الرسمي: من أيقونة تطبيقه على الهاتف إن وُجدت، وإلا لون قريب منه. */
 @Composable
