@@ -71,6 +71,9 @@
     <string name="ledger_closed_auto_saved">🛒 شراء مباشر · تلقائي (إيصال: %1$s)</string>
     <string name="update_downloading">⬇️ جارِ تنزيل التحديث… ثم اضغط «تثبيت»</string>
     <string name="update_allow_first">اسمح لـBinaa OCR بتثبيت التحديثات (مرة واحدة)، ثم ارجع واضغط الشريط مرة أخرى.</string>
+    <string name="update_check_now">🔄 تحقق من التحديث</string>
+    <string name="update_none">✅ نسختك هي الأحدث</string>
+    <string name="update_found">⬆️ يوجد تحديث — اضغط الشريط في أعلى الدفتر</string>
     <string name="update_banner">⬆️ نسخة جديدة جاهزة (build %1$d) — اضغط للتحديث</string>
     <string name="v3_title">📒 دفتر البنوك</string>
     <string name="v3_tab_ledger">الدفتر (%1$d)</string>

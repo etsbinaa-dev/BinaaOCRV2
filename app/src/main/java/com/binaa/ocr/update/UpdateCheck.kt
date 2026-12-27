@@ -35,11 +35,11 @@ object UpdateCheck {
      * أحدث نسخة إن كان رقم بنائها أكبر من الذي على الهاتف ([versionCode] = رقم البناء نفسه)، وإلا null.
      * يُستدعى خارج الخيط الرئيسي.
      */
-    fun newer(context: Context, versionName: String, versionCode: Int, now: Long = System.currentTimeMillis()): Release? {
+    fun newer(context: Context, versionName: String, versionCode: Int, now: Long = System.currentTimeMillis(), force: Boolean = false): Release? {
         val mine = currentSha(versionName) ?: return null
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         var latest = cached(prefs)
-        if (latest == null || now - prefs.getLong("at", 0L) > EVERY_MS) {
+        if (force || latest == null || now - prefs.getLong("at", 0L) > EVERY_MS) {
             fetch()?.let { r ->
                 latest = r
                 prefs.edit().putLong("at", now).putInt("build", r.build).putString("sha", r.sha).putString("url", r.url).apply()

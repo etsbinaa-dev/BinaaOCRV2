@@ -66,6 +66,17 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** 🔄 «تحقق الآن» من الإعدادات: يسأل GitHub فورًا (بلا انتظار 3 ساعات). [done] = هل توجد نسخة أحدث. */
+    fun checkUpdateNow(done: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val update = withContext(Dispatchers.IO) {
+                runCatching { com.binaa.ocr.update.UpdateCheck.newer(getApplication(), com.binaa.ocr.BuildConfig.VERSION_NAME, com.binaa.ocr.BuildConfig.VERSION_CODE, force = true) }.getOrNull()
+            }
+            _state.update { it.copy(update = update) }
+            done(update != null)
+        }
+    }
+
     fun selectTab(tab: HomeTab) = _state.update { it.copy(tab = tab) }
 
     /** «تم»: أُدخلت في المحاسبة ⇒ إلى الأرشيف، ويُغلق سطرها في «دفتر البنوك» إن وُجد. */
