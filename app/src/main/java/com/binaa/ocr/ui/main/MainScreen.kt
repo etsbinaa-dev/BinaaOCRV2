@@ -294,7 +294,7 @@ private fun LedgerPage(
         )
         return
     }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEach { item ->
             when (item) {
                 is Item.Entry -> EntryCard(item.e, links[item.e.id], reload, onEntered, onOpen)
@@ -319,41 +319,31 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
             .fillMaxWidth()
             .background(colors.card, MaterialTheme.shapes.large)
             .border(1.dp, if (ageH >= 12) colors.uncertainBorder else colors.divider, MaterialTheme.shapes.large)
-            .padding(14.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("entry-${e.id}"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        // بطاقة مضغوطة: السطر الأول البنك والاسم والمبلغ؛ الثاني الاتجاه والوقت؛ ثم الأزرار.
+        var editing by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Badge(providerLabel(e.provider), badgeColor(e.provider))
             Spacer(Modifier.width(8.dp))
             Text(
-                if (out) stringResource(R.string.v3_out) else stringResource(R.string.v3_in),
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                color = if (out) colors.uncertainBorder else colors.found,
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                "\u2066" + grouped(e.cents / 100) + " MRU\u2069",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = if (out) colors.text else colors.brand,
-            )
-        }
-        // الاسم، ولمسه يفتح «✏️» لكتابة اسم بيدك (إيداع بلا اسم، أو تصحيح).
-        var editing by remember { mutableStateOf(false) }
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { editing = true }.testTag("name-${e.id}")) {
-            Text(
-                e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(if (e.outgoing) R.string.v3_transfer_no_name else R.string.ledger_deposit),
-                style = MaterialTheme.typography.titleMedium,
+                (e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(if (e.outgoing) R.string.v3_transfer_no_name else R.string.ledger_deposit)) +
+                    if (e.name == null) "  ✏️" else "",
+                style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.text,
-                modifier = Modifier.weight(1f, fill = false),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).clickable { editing = true }.testTag("name-${e.id}"),
             )
+            Spacer(Modifier.width(8.dp))
             Text(
-                if (e.name == null) "  " + stringResource(R.string.v3_add_name) else "  ✏️",
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.brand,
+                "\u2066" + grouped(e.cents / 100) + " MRU\u2069",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = if (out) colors.text else colors.brand,
             )
         }
         if (editing) {
@@ -379,6 +369,12 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                (if (out) stringResource(R.string.v3_out) else stringResource(R.string.v3_in)) + "  ",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = if (out) colors.uncertainBorder else colors.found,
+            )
             Text(
                 "\u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
                     t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069" +
@@ -434,15 +430,15 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
             Unit
         }
         val direct = { BankLedger.setState(context, e.id, BankEntry.DIRECT); reload() }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (out) {
-                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"))
+                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
             } else if (hint == BankEntry.DIRECT) {
-                Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"))
-                Primary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"))
+                Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
+                Primary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
             } else {
-                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"))
-                Secondary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"))
+                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
+                Secondary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
             }
         }
     }
@@ -466,9 +462,9 @@ private fun ReceiptCard(
             .background(colors.card, MaterialTheme.shapes.large)
             .border(1.dp, colors.divider, MaterialTheme.shapes.large)
             .combinedClickable(onClick = { onOpen(r) }, onLongClick = { onDelete(r) })
-            .padding(14.dp)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("receipt-${r.id}"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.provider?.let { p ->
@@ -485,15 +481,15 @@ private fun ReceiptCard(
                 color = colors.textMuted,
             )
             Spacer(Modifier.weight(1f))
-            Text("\u2066" + grouped(r.amountCents / 100) + " MRU\u2069", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.text)
+            Text("\u2066" + grouped(r.amountCents / 100) + " MRU\u2069", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.text)
         }
-        Text(displayName(r.name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = colors.text)
+        Text(displayName(r.name), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.text)
         Text(
             "\u2066" + r.date.substring(8, 10) + "/" + r.date.substring(5, 7) + (r.time?.let { " $it" } ?: "") + "\u2069 · " + stringResource(R.string.v3_tap_image),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
         )
-        Primary(stringResource(R.string.home_entered), { onEntered(r.id) }, Modifier.fillMaxWidth().padding(top = 4.dp).testTag("entered-${r.id}"))
+        Primary(stringResource(R.string.home_entered), { onEntered(r.id) }, Modifier.fillMaxWidth().padding(top = 3.dp).testTag("entered-${r.id}"), compact = true)
     }
 }
 
@@ -747,25 +743,36 @@ private fun Divider() {
 private fun Badge(text: String, color: Color) {
     Text(
         text,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.Bold,
         color = Color.White,
-        modifier = Modifier.background(color, MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp),
+        modifier = Modifier.background(color, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 3.dp),
     )
 }
 
 @Composable
-private fun Primary(text: String, onClick: () -> Unit, modifier: Modifier) {
+private fun Primary(text: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false) {
     val colors = Binaa.colors
-    Button(onClick = onClick, colors = ButtonDefaults.buttonColors(containerColor = colors.brand), shape = MaterialTheme.shapes.medium, modifier = modifier.heightIn(min = 48.dp)) {
-        Text(text, color = colors.onBrand, style = MaterialTheme.typography.titleSmall)
+    Button(
+        onClick = onClick,
+        colors = ButtonDefaults.buttonColors(containerColor = colors.brand),
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 2.dp) else ButtonDefaults.ContentPadding,
+        modifier = modifier.height(if (compact) 38.dp else 48.dp),
+    ) {
+        Text(text, color = colors.onBrand, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
     }
 }
 
 @Composable
-private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier) {
-    OutlinedButton(onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = modifier.heightIn(min = 48.dp)) {
-        Text(text, color = Binaa.colors.text, style = MaterialTheme.typography.titleSmall)
+private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = MaterialTheme.shapes.medium,
+        contentPadding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 2.dp) else ButtonDefaults.ContentPadding,
+        modifier = modifier.height(if (compact) 38.dp else 48.dp),
+    ) {
+        Text(text, color = Binaa.colors.text, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
     }
 }
 
