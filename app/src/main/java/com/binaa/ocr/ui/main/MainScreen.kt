@@ -199,7 +199,6 @@ private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boo
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.v3_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.text, modifier = Modifier.weight(1f))
-        Text("\u2066" + BuildConfig.VERSION_NAME.substringAfter('+') + "\u2069", style = MaterialTheme.typography.labelSmall, color = colors.textMuted, modifier = Modifier.testTag("version"))
     }
     // حالة في سطر واحد؛ ما يحتاج إجراء يظهر هنا ويفتح الإعدادات.
     val guardOff = !com.binaa.ocr.guard.Guard.permitted(context)
@@ -274,13 +273,13 @@ private fun LedgerPage(
     var bank by rememberSaveable { mutableStateOf<String?>(null) }
     val banks = items.mapNotNull { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
     if (banks.size > 1) {
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            FilterChip(selected = bank == null, onClick = { bank = null }, label = { Text(stringResource(R.string.v3_all, items.size)) }, modifier = Modifier.testTag("chip-all"))
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            FilterChip(selected = bank == null, onClick = { bank = null }, label = { Text(stringResource(R.string.v3_all, items.size), style = MaterialTheme.typography.labelMedium) }, modifier = Modifier.testTag("chip-all"))
             banks.forEach { b ->
                 FilterChip(
                     selected = bank == b,
                     onClick = { bank = b },
-                    label = { Text(providerLabel(b) + " " + items.count { it.provider == b }) },
+                    label = { Text(providerLabel(b) + " " + items.count { it.provider == b }, style = MaterialTheme.typography.labelMedium) },
                     modifier = Modifier.testTag("chip-$b"),
                 )
             }
@@ -382,14 +381,6 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (out) stringResource(R.string.v3_out) else stringResource(R.string.v3_in),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier.background(if (out) OUT_BUTTON else colors.found, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 2.dp).testTag("dir-${e.id}"),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
                 "\u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
                     t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069" +
                     (e.ref?.takeIf { e.name == null && e.phone == null }?.let { " · " + stringResource(R.string.ledger_ref_short, it.takeLast(4)) } ?: ""),
@@ -447,7 +438,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
         Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (out) {
                 // «أدخلته» بلون المبلغ: أحمر للصادر، أخضر للوارد.
-                Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true, color = OUT_AMOUNT)
+                Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true, tint = OUT_AMOUNT)
             } else if (hint == BankEntry.DIRECT) {
                 Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
                 Primary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
@@ -781,14 +772,15 @@ private fun Primary(text: String, onClick: () -> Unit, modifier: Modifier, compa
 }
 
 @Composable
-private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false) {
+private fun Secondary(text: String, onClick: () -> Unit, modifier: Modifier, compact: Boolean = false, tint: Color? = null) {
     OutlinedButton(
         onClick = onClick,
         shape = MaterialTheme.shapes.medium,
+        border = androidx.compose.foundation.BorderStroke(if (tint != null) 1.5.dp else 1.dp, tint ?: MaterialTheme.colorScheme.outline),
         contentPadding = if (compact) PaddingValues(horizontal = 12.dp, vertical = 2.dp) else ButtonDefaults.ContentPadding,
         modifier = modifier.height(if (compact) 38.dp else 48.dp),
     ) {
-        Text(text, color = Binaa.colors.text, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
+        Text(text, color = tint ?: Binaa.colors.text, style = if (compact) MaterialTheme.typography.labelLarge else MaterialTheme.typography.titleSmall)
     }
 }
 
