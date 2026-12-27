@@ -344,7 +344,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, reload: () -> Unit,
         var editing by remember { mutableStateOf(false) }
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { editing = true }.testTag("name-${e.id}")) {
             Text(
-                e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(R.string.ledger_deposit),
+                e.name?.replace(Regex("\\s+"), " ") ?: e.phone?.let { "\u2066$it\u2069" } ?: stringResource(if (e.outgoing) R.string.v3_transfer_no_name else R.string.ledger_deposit),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = colors.text,
@@ -522,7 +522,7 @@ private fun ClosedPage(
             val t = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
             val reason = if (e.state == BankEntry.AUTO) BankLedger.autoReason(context, e.id) else null
             ClosedRow(
-                title = (if (e.outgoing) "↑ " else "") + (e.name ?: e.phone ?: stringResource(R.string.ledger_deposit)),
+                title = (if (e.outgoing) "↑ " else "") + (e.name ?: e.phone ?: stringResource(if (e.outgoing) R.string.v3_transfer_no_name else R.string.ledger_deposit)),
                 amount = e.cents,
                 detail = providerLabel(e.provider) + " · \u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
                     t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069 · " + when {
