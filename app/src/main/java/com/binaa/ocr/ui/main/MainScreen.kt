@@ -525,14 +525,20 @@ private fun ReceiptCard(
             dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
         )
     }
-    Column(
+    // 🎨 الشريط بلون البنك كبطاقة التحويل (بلا بنك معروف ⇒ بلا شريط).
+    Row(
         Modifier
             .fillMaxWidth()
-            .background(colors.card, MaterialTheme.shapes.large)
+            .height(IntrinsicSize.Min)
+            .clip(MaterialTheme.shapes.large)
+            .background(colors.card)
             .border(1.dp, colors.divider, MaterialTheme.shapes.large)
             .combinedClickable(onClick = { onOpen(r) }, onLongClick = { onDelete(r) })
-            .padding(horizontal = 12.dp, vertical = 9.dp)
             .testTag("receipt-${r.id}"),
+    ) {
+    r.provider?.let { p -> Box(Modifier.width(7.dp).fillMaxHeight().background(bankColor(p, icon))) }
+    Column(
+        Modifier.weight(1f).padding(horizontal = 12.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         // مثل بطاقة التحويل: أيقونة البنك والاسم والمبلغ (بإشارته ولونه) في سطر؛ ثم «📎 إيصال بلا تحويل» والوقت.
@@ -572,6 +578,7 @@ private fun ReceiptCard(
         val m = Modifier.fillMaxWidth().padding(top = 3.dp).testTag("entered-${r.id}")
         if (out) Secondary(stringResource(R.string.ledger_done), { onEntered(r.id) }, m, compact = true, tint = OUT_AMOUNT)
         else Primary(stringResource(R.string.ledger_done), { onEntered(r.id) }, m, compact = true, color = IN_AMOUNT)
+    }
     }
 }
 
