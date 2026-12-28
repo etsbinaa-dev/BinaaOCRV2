@@ -158,9 +158,14 @@ object ReceiptReader {
         document.words.mapNotNull { w -> w.box?.let { Token(w.text.trim().trim(':', '：', '؛', ';').trim().let(::withoutGluedResidue), it) } }.filter { it.text.isNotEmpty() }
 
     /** «12600:al»: ML Kit قد يُلصق بالرقم بقايا الكلمة العربية بعد النقطتين ⇒ الرقم وحده. «12:44:14» و«26-10-02» لا تتغير. */
-    private fun withoutGluedResidue(text: String): String = GLUED_RESIDUE.matchEntire(text)?.groupValues?.get(1) ?: text
+    private fun withoutGluedResidue(text: String): String =
+        GLUED_RESIDUE.matchEntire(text)?.groupValues?.get(1)
+            // «000,00أوقية» (BCI Pay الجديد: العملة ملتصقة بالمبلغ) ⇒ «000,00».
+            ?: GLUED_CURRENCY.matchEntire(text)?.groupValues?.get(1)
+            ?: text
 
     private val GLUED_RESIDUE = Regex("""(\d[\d.,]*)[:：؛;][^\d]+""")
+    private val GLUED_CURRENCY = Regex("""(\d[\d.]*,\d{2})[^\d\s.,:]+""")
 
     /**
      * للتشخيص فقط (يُعرض على شاشة المستخدم، لا يُسجَّل ولا يُحفظ): صفوف جسم الإيصال كما قرأها ML Kit، من اليسار إلى اليمين،

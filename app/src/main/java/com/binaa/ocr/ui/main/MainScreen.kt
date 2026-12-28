@@ -492,26 +492,36 @@ private fun ReceiptCard(
             .testTag("receipt-${r.id}"),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
+        // مثل بطاقة التحويل: أيقونة البنك والاسم والمبلغ (بإشارته ولونه) في سطر؛ ثم «📎 إيصال بلا تحويل» والوقت.
         Row(verticalAlignment = Alignment.CenterVertically) {
             r.provider?.let { p ->
                 if (icon != null) {
-                    Image(bitmap = icon, contentDescription = null, modifier = Modifier.height(26.dp).width(26.dp))
-                    Spacer(Modifier.width(6.dp))
+                    Image(bitmap = icon, contentDescription = providerLabel(p), modifier = Modifier.height(26.dp).width(26.dp).clip(MaterialTheme.shapes.small))
+                } else {
+                    Badge(providerLabel(p), badgeColor(p))
                 }
-                Badge(providerLabel(p), badgeColor(p))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
-                stringResource(R.string.v3_receipt_only) + if (out) " · " + stringResource(R.string.v3_out) else "",
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.textMuted,
+                displayName(r.name),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.text,
+                maxLines = 2,
+                modifier = Modifier.weight(1f),
             )
-            Spacer(Modifier.weight(1f))
-            Text("\u2066" + grouped(r.amountCents / 100) + " MRU\u2069", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = colors.text)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "\u2066" + (if (out) "− " else "+ ") + grouped(r.amountCents / 100) + " MRU\u2069",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = if (out) OUT_AMOUNT else IN_AMOUNT,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
-        Text(displayName(r.name), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = colors.text)
         Text(
-            "\u2066" + r.date.substring(8, 10) + "/" + r.date.substring(5, 7) + (r.time?.let { " $it" } ?: "") + "\u2069 · " + stringResource(R.string.v3_tap_image),
+            stringResource(R.string.v3_receipt_only) + " · \u2066" + r.date.substring(8, 10) + "/" + r.date.substring(5, 7) + (r.time?.let { " $it" } ?: "") + "\u2069 · " + stringResource(R.string.v3_tap_image),
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
         )

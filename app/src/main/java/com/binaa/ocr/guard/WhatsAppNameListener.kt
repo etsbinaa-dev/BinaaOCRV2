@@ -29,7 +29,9 @@ class WhatsAppNameListener : NotificationListenerService() {
         /** «دفتر البنوك»: إشعار تطبيق بنك (فقط) ⇒ تحويل وارد في الدفتر. */
         private fun recordBank(context: Context, sbn: StatusBarNotification) {
             val n = sbn.notification ?: return
-            if (BankLedger.providerOf(sbn.packageName) == null) {
+            // 📩 SMS من بنك (مثل «BMCI» = مصرفي): يُقرأ كإشعار تطبيقه.
+            val sms = if (BankLedger.providerOf(sbn.packageName) == null && isSmsApp(sbn.packageName)) BankLedger.smsProvider(n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()) else null
+            if (BankLedger.providerOf(sbn.packageName) == null && sms == null) {
                 // 🔍 تطبيق غير معروف بإشعار فيه مبلغ (تطبيق بنك جديد؟): يُحفظ في «لم تُفهم» مع اسم حزمته، لتُضاف.
                 if (unknownMoney(sbn.packageName, n)) {
                     val t = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
@@ -41,7 +43,7 @@ class WhatsAppNameListener : NotificationListenerService() {
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
             val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
-            val entry = BankLedger.parse(sbn.packageName, title, text, sbn.postTime)
+            val entry = BankLedger.parse(sbn.packageName, title, text, sbn.postTime, sms)
             // 🔍 لم يُفهم: يُحفظ نصه في «إشعارات بنوك لم تُفهم» لتُضاف صيغته.
             if (entry == null) runCatching { BankUnparsedLog.add(context, UnparsedNotice(sbn.postTime, sbn.packageName, title, text)) }
             entry?.let {
@@ -57,6 +59,8 @@ class WhatsAppNameListener : NotificationListenerService() {
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
         private val NOT_BANKS = listOf("messaging", "mms", "sms", "truecaller", "dialer", "telecom", "contacts")
         private val MONEY = Regex("""\d[\d\s.,]*\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
+
+        private fun isSmsApp(pkg: String) = pkg.lowercase().let { "messaging" in it || "mms" in it || "sms" in it }
 
         /** إشعار فيه مبلغ (MRU/أوقية) من تطبيق ليس بنكًا معروفًا، وليس تطبيقاتنا (Binaa OCR، تطبيق بناء) ولا المتصفح ولا الرسائل القصيرة وكاشف المتصل. */
         fun unknownMoney(pkg: String, n: Notification): Boolean {

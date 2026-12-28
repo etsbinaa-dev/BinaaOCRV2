@@ -20,4 +20,12 @@ class SedadParseTest {
         assertEquals("عميل تجريبي", e?.name)
         assertEquals("20000000", e?.phone)
     }
+
+    @Test fun bmciSmsSentIsMasrviOutgoing() {
+        assertEquals("MASRVI", BankLedger.smsProvider("BMCI"))
+        val e = BankLedger.parse("com.google.android.apps.messaging", "BMCI", "Vous avez envoyé 2 500 MRU à depuis votre compte Masrvi.", 1_766_000_000_000, BankLedger.smsProvider("BMCI"))
+        assertEquals(BankEntry.OUT, e?.state)
+        assertEquals("MASRVI", e?.provider)
+        assertEquals(250_000L, e?.cents)
+    }
 }
