@@ -49,6 +49,7 @@ object BankLedger {
     private const val SETTLED = "bank_ledger_settled"
     private const val MEMORY = "bank_ledger_memory"
     private const val AUTO_REASONS = "bank_ledger_auto_reasons"
+    private const val ALIASES = "bank_ledger_aliases"
     private const val AUTO_SEEN = "auto_seen"
     private const val GUARD_RECEIPTS = "guard_receipts"
     private const val GUARD_USED = "guard_used"
@@ -297,13 +298,25 @@ object BankLedger {
 
     /** @return true إن أُضيف سطر جديد (لا مكرر ولا قبل التسوية). */
     @Synchronized
-    fun add(context: Context, e: BankEntry): Boolean {
-        if (e.at <= settledAt(context, e.provider)) return false
+    fun add(context: Context, entry: BankEntry): Boolean {
+        if (entry.at <= settledAt(context, entry.provider)) return false
         val list = all(context)
-        if (list.any { it.id == e.id }) return false
+        if (list.any { it.id == entry.id }) return false
+        // ✏️ اسم كتبته من قبل لنفس الحساب (البنك + الرقم) يحلّ محل اسم الإشعار.
+        val e = withAlias(entry, aliasOf(context, entry))
         write(context, list + e)
         return true
     }
+
+    /** مفتاح الحساب: البنك + الرقم. بلا رقم ⇒ null (لا تذكّر: الاسم وحده قد يحمله غيره). */
+    fun aliasKey(provider: String, phone: String?): String? = phone?.trim()?.takeIf { it.isNotEmpty() }?.let { "$provider|$it" }
+
+    /** القيمة المحفوظة: «الاسم المكتوب\nالاسم الأصلي». */
+    fun withAlias(e: BankEntry, stored: String?): BankEntry =
+        stored?.substringBefore('\n')?.takeIf { it.isNotBlank() }?.let { e.copy(name = it) } ?: e
+
+    private fun aliasOf(context: Context, e: BankEntry): String? =
+        aliasKey(e.provider, e.phone)?.let { context.getSharedPreferences(ALIASES, Context.MODE_PRIVATE).getString(it, null) }
 
     /**
      * «تسوية» بنك واحد (بعد ضبط حساباته في المحاسبة): يُمسح كل ما فيه حتى [now] — المفتوح والمغلق والصادر — بلا أرشيف.
@@ -368,7 +381,22 @@ object BankLedger {
     @Synchronized
     fun setName(context: Context, id: String, name: String) {
         val clean = name.trim().replace(Regex("\\s+"), " ").take(60).ifEmpty { null }
-        write(context, all(context).map { if (it.id == id) it.copy(name = clean) else it })
+        val list = all(context)
+        val target = list.firstOrNull { it.id == id } ?: return
+        val key = aliasKey(target.provider, target.phone)
+        if (key == null) { write(context, list.map { if (it.id == id) it.copy(name = clean) else it }); return }
+        // 🧠 الحساب له رقم: يُتذكّر الاسم لكل تحويل قادم من نفس البنك والرقم، ويُطبّق على ما في الدفتر منه الآن.
+        val prefs = context.getSharedPreferences(ALIASES, Context.MODE_PRIVATE)
+        val stored = prefs.getString(key, null)
+        val original = stored?.substringAfter('\n', "")?.ifEmpty { null } ?: target.name
+        val newName = if (clean == null || clean == original) {
+            prefs.edit().remove(key).apply()
+            original // مسح الاسم ⇒ يعود الاسم الأصلي ولا يُتذكّر شيء
+        } else {
+            prefs.edit().putString(key, clean + "\n" + original.orEmpty()).apply()
+            clean
+        }
+        write(context, list.map { if (aliasKey(it.provider, it.phone) == key) it.copy(name = newName) else it })
     }
 
     private fun write(context: Context, list: List<BankEntry>) {
