@@ -36,10 +36,10 @@
     <string name="ledger_title">📒 دفتر البنوك — لم يُغلق (%1$d)</string>
     <string name="ledger_needs_listener">يعمل بعد تفعيل «أسماء المرسلين» في بطاقة الحارس: يقرأ إشعارات تطبيقات البنوك (بنكيلي، BIM، السداد، مصرفي، Click، BCI).</string>
     <string name="ledger_empty">كل التحويلات الواردة مُغلقة ✅ لا شيء متراكم.</string>
-    <string name="ledger_done">✓ أدخلته</string>
+    <string name="ledger_done">✓ قيّدتها</string>
     <string name="ledger_direct">🛒 شراء مباشر</string>
     <string name="ledger_out_title">↑ صادر منك — لم يُغلق (%1$d) · ⁦%2$s MRU⁩</string>
-    <string name="ledger_closed_out_done">↑ صادر · ✓ أدخلته</string>
+    <string name="ledger_closed_out_done">↑ صادر · ✓ قيّدتها</string>
     <string name="ledger_closed_out_skip">↑ صادر · 🙈 شخصي</string>
     <string name="ledger_receipt_saved">📎 الإيصال محفوظ: %1$s</string>
     <string name="home_in_ledger">🔗 في دفتر البنوك</string>
@@ -52,7 +52,7 @@
     <string name="ledger_settle">🧾 تسوية</string>
     <string name="ledger_settle_title">تسوية %1$s؟</string>
     <string name="ledger_settle_body">بعد ضبط حساباته: يُمسح كل ما فيه حتى الآن (%1$d سطرًا) ويبدأ من الصفر. لا أرشيف ولا رجوع. البنوك الأخرى لا تتغير.</string>
-    <string name="ledger_settle_open_warning">⚠️ ما زال فيه %1$d لم يُغلق (⁦%2$s MRU⁩) — سيُمسح أيضًا.</string>
+    <string name="ledger_settle_open_warning">⚠️ ما زال فيه %1$d لم يُغلق (⁦%2$s MRO⁩) — سيُمسح أيضًا.</string>
     <string name="ledger_settle_confirm">تسوية</string>
     <string name="ledger_unparsed_title">🔍 إشعارات بنوك لم تُفهم (%1$d)</string>
     <string name="ledger_unparsed_copy">📋 نسخ الكل</string>
@@ -168,7 +168,7 @@
     <string name="home_delete_hint">اضغط مطوّلًا على دفعة لحذفها.</string>
     <string name="home_delete">حذف</string>
     <string name="home_delete_title">حذف هذه الدفعة؟</string>
-    <string name="home_delete_body">%1$s، %2$s MRU، %3$s.
+    <string name="home_delete_body">%1$s، %2$s MRO، %3$s.
 تُحذف مع صورة إيصالها، ولا يمكن استرجاعها.</string>
     <string name="home_pending_empty">لا دفعات تنتظر الإدخال.</string>
     <string name="home_archive_empty">الأرشيف فارغ. الدفعات تبقى فيه يومين بعد «تم» ثم تُحذف.</string>
