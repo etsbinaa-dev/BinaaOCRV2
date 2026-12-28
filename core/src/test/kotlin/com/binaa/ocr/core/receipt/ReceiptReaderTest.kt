@@ -274,6 +274,20 @@ class ReceiptReaderTest {
     }
 
     @Test
+    fun bcipay_newScreen_currencyGluedToAmount() {
+        // نافذة BCI Pay الجديدة: «لقد قمتم بإرسال 110 000,00أوقية إلى …» ⇒ «000,00» ملتصقة ببقايا «أوقية».
+        val r = read(
+            W("BCIpay", 430, 250),
+            W("12", 300, 900, 50), W("500,00jgl", 365, 900, 180),
+            W("TR012345678", 120, 1150),
+            W("17:33:05", 60, 1270), W("20-07-2026", 240, 1270),
+        )
+        assertEquals(ReceiptField.found(Provider.BCIPAY), r.provider)
+        assertEquals(ReceiptField.found(amount("12500.00")), r.amount)
+        assertEquals(ReceiptField.found(PaymentDate(LocalDate.of(2026, 7, 20), LocalTime.of(17, 33, 5))), r.date)
+    }
+
+    @Test
     fun bcipay_readAsBClpay_isStillBciPay() {
         val r = read(W("BClpay", 430, 200), W("12.500,00", 590, 825), W("20-07-2026", 536, 1160))
         assertEquals(ReceiptField.found(Provider.BCIPAY), r.provider)

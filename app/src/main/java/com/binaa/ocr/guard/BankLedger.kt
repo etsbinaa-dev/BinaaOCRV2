@@ -65,6 +65,12 @@ object BankLedger {
         "mr.next.bcipaymr" to "BCIPAY",
     )
 
+    /** رسالة SMS من بنك (المرسل في عنوان الإشعار): «BMCI» = مصرفي. */
+    fun smsProvider(title: String?): String? = when (title?.trim()?.uppercase()) {
+        "BMCI", "MASRVI" -> "MASRVI"
+        else -> null
+    }
+
     fun providerOf(pkg: String): String? = PACKAGES[pkg] ?: if ("bim" in pkg.lowercase()) "BIMBANK" else null
 
     // استلام (من عيّنات حقيقية لكل تطبيق)
@@ -90,8 +96,8 @@ object BankLedger {
     private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
 
     /** تحويل وارد من نص إشعار تطبيق بنك، أو null (ليس واردًا، أو صيغة غير معروفة). */
-    fun parse(pkg: String, title: String?, text: String, postTime: Long): BankEntry? {
-        val provider = providerOf(pkg) ?: return null
+    fun parse(pkg: String, title: String?, text: String, postTime: Long, providerOverride: String? = null): BankEntry? {
+        val provider = providerOverride ?: providerOf(pkg) ?: return null
         val t = (listOfNotNull(title, text).joinToString("\n")).replace(TASHKEEL, "")
         var name: String? = null
         var phone: String? = null
