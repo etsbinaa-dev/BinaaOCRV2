@@ -161,4 +161,13 @@ class PaymentStoreTest {
         assertFalse(store.imageOf(old).exists())
         assertEquals(listOf(recent.id, pending.id).sorted(), store.list().map { it.id }.sorted())
     }
+
+    @Test
+    fun rename_changesTheName_andBlankKeepsIt() {
+        val r = save(name = "من واتساب")
+        assertEquals("Test Client", store.rename(r.id, "  Test   Client ")!!.name)
+        assertEquals("Test Client", store.list().single().name)
+        assertEquals("Test Client", store.rename(r.id, "   ")!!.name)
+        assertNull(store.rename("missing", "x"))
+    }
 }

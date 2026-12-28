@@ -96,6 +96,7 @@ fun MainScreen(
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
     onCheckUpdate: ((Boolean) -> Unit) -> Unit = {},
+    onRename: (String, String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val colors = Binaa.colors
@@ -159,7 +160,7 @@ fun MainScreen(
             Header(state, synced, listening, onSettingsPage = page == Page.SETTINGS) { page = Page.SETTINGS }
             Spacer(Modifier.height(10.dp))
             when (page) {
-                Page.LEDGER -> LedgerPage(state, entries, links, reload, onEntered, onOpen, onDelete)
+                Page.LEDGER -> LedgerPage(state, entries, links, reload, onEntered, onOpen, onDelete, onRename)
                 Page.CLOSED -> ClosedPage(state, entries, links, reload, onRestore, onOpen, onDelete)
                 Page.SETTINGS -> SettingsPage(entries, unparsed, synced, listening, reload, onCheckUpdate) { unparsed = emptyList() }
             }
@@ -282,6 +283,7 @@ private fun LedgerPage(
     onEntered: (String) -> Unit,
     onOpen: (PaymentRecord) -> Unit,
     onDelete: (PaymentRecord) -> Unit,
+    onRename: (String, String) -> Unit,
 ) {
     val colors = Binaa.colors
     val linked = links.values.map { it.id }.toSet()
@@ -320,7 +322,7 @@ private fun LedgerPage(
         shown.forEach { item ->
             when (item) {
                 is Item.Entry -> EntryCard(item.e, links[item.e.id], state.icons[item.e.provider], reload, onEntered, onOpen)
-                is Item.Receipt -> ReceiptCard(item.r, state.icons[item.r.provider], onEntered, onOpen, onDelete)
+                is Item.Receipt -> ReceiptCard(item.r, state.icons[item.r.provider], onEntered, onOpen, onDelete, onRename)
             }
         }
     }
@@ -479,9 +481,50 @@ private fun ReceiptCard(
     onEntered: (String) -> Unit,
     onOpen: (PaymentRecord) -> Unit,
     onDelete: (PaymentRecord) -> Unit,
+    onRename: (String, String) -> Unit,
 ) {
     val colors = Binaa.colors
     val out = r.direction == "OUTGOING"
+    var editing by remember { mutableStateOf(false) }
+    if (editing) {
+        val context = LocalContext.current
+        // ✏️ مثل بطاقة التحويل، ومعه أسماء من أرسلوا صورًا في واتساب قرب وقت الإيصال (لمسة = الاسم).
+        val names = remember(r.id) { runCatching { com.binaa.ocr.guard.WhatsAppNameListener.namesAround(context, r.savedAtMillis) }.getOrDefault(emptyList()) }
+        val placeholders = setOf(stringResource(R.string.guard_source_whatsapp), stringResource(R.string.guard_source_screenshot))
+        var text by remember { mutableStateOf(if (r.name in placeholders) "" else r.name) }
+        AlertDialog(
+            onDismissRequest = { editing = false },
+            title = { Text(stringResource(R.string.v3_name_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (names.isNotEmpty()) {
+                        Text(stringResource(R.string.v3_receipt_name_whatsapp), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+                        names.forEach { (n, t) ->
+                            val hm = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalTime()
+                            androidx.compose.material3.FilterChip(
+                                selected = text == n,
+                                onClick = { text = n },
+                                label = { Text(n + " · \u2066" + hm.hour.toString().padStart(2, '0') + ":" + hm.minute.toString().padStart(2, '0') + "\u2069", maxLines = 1) },
+                            )
+                        }
+                    }
+                    androidx.compose.material3.OutlinedTextField(
+                        value = text,
+                        onValueChange = { text = it.take(60) },
+                        singleLine = true,
+                        placeholder = { Text(stringResource(R.string.v3_name_hint)) },
+                        modifier = Modifier.testTag("receipt-name-field"),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { onRename(r.id, text); editing = false }, enabled = text.isNotBlank(), modifier = Modifier.testTag("receipt-name-save")) {
+                    Text(stringResource(R.string.v3_name_save), color = colors.brand)
+                }
+            },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+        )
+    }
     Column(
         Modifier
             .fillMaxWidth()
@@ -508,7 +551,7 @@ private fun ReceiptCard(
                 fontWeight = FontWeight.SemiBold,
                 color = colors.text,
                 maxLines = 2,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).clickable { editing = true }.testTag("receipt-name-${r.id}"),
             )
             Spacer(Modifier.width(8.dp))
             Text(

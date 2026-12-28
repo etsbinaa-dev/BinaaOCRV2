@@ -128,6 +128,14 @@ class PaymentStore(val dir: File, private val clock: () -> Long = System::curren
         return current.copy(status = PaymentStatus.PENDING, archivedAtMillis = null).also { write(it) }
     }
 
+    /** ✏️ اسم صاحب الإيصال (بدل «من واتساب» مثلًا). اسم فارغ ⇒ لا تغيير. */
+    fun rename(id: String, name: String): PaymentRecord? {
+        val current = list().firstOrNull { it.id == id } ?: return null
+        val clean = name.trim().replace(Regex("""\s+"""), " ").take(60).trim()
+        if (clean.isEmpty() || clean == current.name) return current
+        return current.copy(name = clean).also { write(it) }
+    }
+
     fun imageOf(record: PaymentRecord): File = File(dir, record.image)
 
     /**
