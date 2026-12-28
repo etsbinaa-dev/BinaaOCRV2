@@ -28,4 +28,12 @@ class SedadParseTest {
         assertEquals("MASRVI", e?.provider)
         assertEquals(250_000L, e?.cents)
     }
+
+    @Test fun sedadPaiementIsOutgoingWithMerchant() {
+        val e = BankLedger.parse("mr.digi.sedad", "PAIEMENT", "Vous avez payé 1850.0 MRU à BOUTIQUE TEST", 1_766_000_000_000)
+        assertEquals(BankEntry.OUT, e?.state)
+        assertEquals("SEDAD", e?.provider)
+        assertEquals(185_000L, e?.cents)
+        assertEquals("BOUTIQUE TEST", e?.name)
+    }
 }

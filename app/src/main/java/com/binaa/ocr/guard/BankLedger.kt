@@ -83,7 +83,7 @@ object BankLedger {
     private val RECHARGE_BANK = Regex("""الحساب\s+البنكي[^()\n]*\(\s*([A-Za-z]{2,10})\s*\)""")
     private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك|إيداع\s+(?:نقود|مبلغ)""")
     // إرسال منك / مشتريات / شحن: لا تدخل الدفتر
-    private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy""", RegexOption.IGNORE_CASE)
+    private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy|Vous\s+avez\s+pay""", RegexOption.IGNORE_CASE)
     private val AMOUNT = Regex("""(\d[\d\s]*(?:[.,]\d+)?)\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
     private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)|معرف\s+المعاملة\s*:?\s*(\d+)""", RegexOption.IGNORE_CASE)
     // الصادر: اسم المستفيد إن وُجد
@@ -91,6 +91,8 @@ object BankLedger {
     private val TO_NAME = Regex("""(?:إلى|à)\s+([^\d\n.,]{2,40}?)\s*(?:\(?\s*(\d{8})\s*\)?)""", RegexOption.IGNORE_CASE)
     // السداد: «أرسلتم مبلغ 400.0 أوقية جديدة لصالح الاسم ( 12345678 )»
     private val LISALIH = Regex("""لصالح\s+([^()\n]{2,60}?)\s*\(\s*(\d{8})\s*\)""")
+    // السداد «PAIEMENT»: «Vous avez payé 1850.0 MRU à NOM DU COMMERCE» ⇒ صادر، الاسم = التاجر.
+    private val PAYE_A = Regex("""pay[ée]\s+[\d\s.,]+(?:MRU|أوقية)\s+(?:à|a)\s+([^\n.]{2,60}?)\s*(?:\.|\n|$)""", RegexOption.IGNORE_CASE)
     private val PURCHASE = Regex("""تسديد\s+مشتريات|paiement""", RegexOption.IGNORE_CASE)
     private val TOPUP = Regex("""شحن\s+بطاق""")
     private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
@@ -121,6 +123,7 @@ object BankLedger {
             var outName: String? = null
             var outPhone: String? = null
             when {
+                PAYE_A.find(t)?.also { outName = it.groupValues[1].trim() } != null -> Unit
                 BENEFICIARY.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
                 TO_NAME.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
                 LISALIH.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2] } != null -> Unit
