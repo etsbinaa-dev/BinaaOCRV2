@@ -77,22 +77,41 @@ class WhatsAppNameListener : NotificationListenerService() {
         }
         private const val PREFS = "guard"
         private const val KEY_PHOTOS = "wa_photos"
+        private const val KEY_GROUP_PHOTOS = "wa_group_photos"
         private const val KEEP_MS = 6 * 3_600_000L
 
         private fun record(context: Context, postTime: Long, n: Notification) {
             val style = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(n)
-            // محادثة مجموعة: المرسل ليس بالضرورة الزبون صاحب الحساب؛ لا اسم.
-            if (style?.isGroupConversation == true) return
             val last = style?.messages?.lastOrNull()
             val text = (last?.text ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
             if ("📷" !in text) return
+            // 👪 صورة في مجموعة (عائلة…): الزبائن لا يرسلون في المجموعات (المالك 28/12) ⇒ يُحفظ وقتها فقط، ليتجاهلها الحارس.
+            if (style?.isGroupConversation == true) { keep(context, KEY_GROUP_PHOTOS, postTime.toString()); return }
             val name = (last?.person?.name ?: n.extras.getCharSequence(Notification.EXTRA_TITLE))?.toString()?.trim().orEmpty()
             if (name.isEmpty() || "|" in name) return
+            keep(context, KEY_PHOTOS, "$postTime|$name")
+        }
+
+        private fun keep(context: Context, key: String, value: String) {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val now = System.currentTimeMillis()
-            val kept = prefs.getStringSet(KEY_PHOTOS, emptySet()).orEmpty()
+            val kept = prefs.getStringSet(key, emptySet()).orEmpty()
                 .filter { now - (it.substringBefore('|').toLongOrNull() ?: 0L) < KEEP_MS }
-            prefs.edit().putStringSet(KEY_PHOTOS, (kept + "$postTime|$name").toSet()).apply()
+            prefs.edit().putStringSet(key, (kept + value).toSet()).apply()
+        }
+
+        private fun timesOf(context: Context, key: String): List<Long> =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(key, emptySet()).orEmpty()
+                .mapNotNull { it.substringBefore('|').toLongOrNull() }
+
+        /** صورة واتساب وصلت عند [addedMillis] من مجموعة فقط (لا صورة من محادثة فردية في النافذة نفسها) ⇒ يتجاهلها الحارس. */
+        fun fromGroupOnly(context: Context, addedMillis: Long): Boolean =
+            groupOnly(timesOf(context, KEY_PHOTOS), timesOf(context, KEY_GROUP_PHOTOS), addedMillis)
+
+        /** نافذة [nameNear] نفسها. صورة فردية قريبة ⇒ لا تجاهل (لا يضيع إيصال زبون). */
+        fun groupOnly(individual: Collection<Long>, group: Collection<Long>, addedMillis: Long): Boolean {
+            fun near(t: Long) = addedMillis - t in -30_000L..180_000L
+            return group.any(::near) && individual.none(::near)
         }
 
         /**

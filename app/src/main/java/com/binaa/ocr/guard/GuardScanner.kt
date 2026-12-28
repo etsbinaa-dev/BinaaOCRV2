@@ -71,7 +71,9 @@ class GuardScanner(private val context: Context) {
             for (row in rows) {
                 if (Thread.currentThread().isInterrupted) break
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
-                read(ocr, uri, row.source)?.let {
+                // 👪 صورة من مجموعة واتساب (عائلة…): ليست دفعة زبون ⇒ لا حفظ ولا تنبيه.
+                val group = row.source == Source.WHATSAPP && runCatching { WhatsAppNameListener.fromGroupOnly(context, row.added * 1000) }.getOrDefault(false)
+                if (!group) read(ocr, uri, row.source)?.let {
                     receipts++
                     // صورة (واتساب أو لقطة) تطابق تحويلًا في الدفتر (نفس البنك والمبلغ، خلال ساعة): تنبيه الدفتر وصلك ⇒ لا تنبيه ثانٍ.
                     // لا إغلاق: نوع الدفعة تحدده فاتورة تطبيق بناء، لا الصورة (قاعدة المالك 26/12).
