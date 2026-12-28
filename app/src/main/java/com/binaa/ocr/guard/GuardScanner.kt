@@ -264,7 +264,7 @@ class GuardScanner(private val context: Context) {
         val uncertain = r.amount.status != FieldStatus.FOUND
         return buildList {
             provider?.let { add(context.getString(providerRes(it))) }
-            amount?.let { a -> add((if (uncertain) "؟ " else "") + "\u2066" + grouped(a.cents / 100) + " MRU\u2069") }
+            amount?.let { a -> add((if (uncertain) "؟ " else "") + "\u2066" + grouped(a.cents / 10) + " MRO\u2069") }
             date?.let { d -> add("\u2066" + d.date.dayOfMonth.toString().padStart(2, '0') + "/" + d.date.monthValue.toString().padStart(2, '0') + (d.time?.let { t -> " " + t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') } ?: "") + "\u2069") }
         }.joinToString(" · ")
     }

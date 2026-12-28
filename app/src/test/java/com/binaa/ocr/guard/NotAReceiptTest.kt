@@ -12,6 +12,7 @@ class NotAReceiptTest {
 
     @Test fun binaaScreensAreNotReceipts() {
         assertTrue(NotAReceipt.matches(listOf("📒 دفتر البنوك", "20 000 MRU", "✓ أدخلته")))
+        assertTrue(NotAReceipt.matches(listOf("200 000 MRO", "✓ قيدتها")))
     }
 
     @Test fun realReceiptPasses() {

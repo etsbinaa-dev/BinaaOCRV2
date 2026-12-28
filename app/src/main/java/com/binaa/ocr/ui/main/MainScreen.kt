@@ -172,7 +172,7 @@ fun MainScreen(
         AlertDialog(
             onDismissRequest = onCancelDelete,
             title = { Text(stringResource(R.string.home_delete_title)) },
-            text = { Text(stringResource(R.string.home_delete_body, displayName(record.name), record.amountText, record.date)) },
+            text = { Text(stringResource(R.string.home_delete_body, displayName(record.name), grouped(record.amountCents / 10), record.date)) },
             confirmButton = {
                 TextButton(onClick = onConfirmDelete, modifier = Modifier.testTag("delete-confirm")) { Text(stringResource(R.string.home_delete), color = colors.error) }
             },
@@ -372,7 +372,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
             Spacer(Modifier.width(8.dp))
             Text(
                 // الاتجاه في المبلغ نفسه (مثل كشف الحساب): وارد «+» أخضر، صادر «−» أحمر.
-                "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 100) + " MRU\u2069",
+                "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 10) + " MRO\u2069",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (out) OUT_AMOUNT else IN_AMOUNT,
@@ -555,7 +555,7 @@ private fun ReceiptCard(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "\u2066" + (if (out) "− " else "+ ") + grouped(r.amountCents / 100) + " MRU\u2069",
+                "\u2066" + (if (out) "− " else "+ ") + grouped(r.amountCents / 10) + " MRO\u2069",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (out) OUT_AMOUNT else IN_AMOUNT,
@@ -673,7 +673,7 @@ private fun ClosedRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 2, modifier = Modifier.weight(1f))
-                Text("\u2066" + grouped(amount / 100) + " MRU\u2069", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.text)
+                Text("\u2066" + grouped(amount / 10) + " MRO\u2069", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.text)
             }
             Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
@@ -799,7 +799,7 @@ private fun SettingsPage(
             text = {
                 Text(
                     stringResource(R.string.ledger_settle_body, inBank.size) +
-                        if (stillOpen.isEmpty()) "" else "\n" + stringResource(R.string.ledger_settle_open_warning, stillOpen.size, grouped(stillOpen.sumOf { it.cents } / 100)),
+                        if (stillOpen.isEmpty()) "" else "\n" + stringResource(R.string.ledger_settle_open_warning, stillOpen.size, grouped(stillOpen.sumOf { it.cents } / 10)),
                 )
             },
             confirmButton = {
@@ -949,6 +949,7 @@ private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, Ban
 /** لون شارة البنك: لونه الرسمي. */
 private fun badgeColor(p: String) = officialColor(p)
 
+/** 💱 العرض بالأوقية القديمة (MRO = MRU × 10) كما في ريمسوفت: السنتيم ÷ 10. */
 private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(" ").reversed()
 
 private fun clock(ms: Long): String {

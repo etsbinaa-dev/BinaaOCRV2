@@ -36,7 +36,7 @@ object LedgerNotifier {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val t = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
-        val amount = "\u2066" + grouped(e.cents / 100) + " MRU\u2069"
+        val amount = "\u2066" + grouped(e.cents / 10) + " MRO\u2069"
         val title = context.getString(if (e.state == BankEntry.OUT) R.string.ledger_notify_out else R.string.ledger_notify_in, amount)
         val text = listOfNotNull(
             context.getString(providerRes(e.provider)),

@@ -11,7 +11,7 @@ object NotAReceipt {
         "paramètres notif", "parametres notif", "effacer", "appuyez ici pour voir", "téléchargement terminé",
         "notification settings", "clear all", "إعدادات الإشعارات", "مسح الكل",
         // شاشات Binaa OCR
-        "دفتر البنوك", "أدخلته", "شراء مباشر", "الحارس يعمل", "إيصال جديد — لم يُدخل",
+        "دفتر البنوك", "أدخلته", "قيّدتها", "قيدتها", "شراء مباشر", "الحارس يعمل", "إيصال جديد — لم يُدخل",
     )
 
     /** نص اللقطة (كل أسطرها) يدل على أنها ليست إيصالًا. */
