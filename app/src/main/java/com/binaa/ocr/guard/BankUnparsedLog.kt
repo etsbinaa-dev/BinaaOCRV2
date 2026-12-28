@@ -38,6 +38,32 @@ object BankUnparsedLog {
         File(context.filesDir, FILE).delete()
     }
 
+    /**
+     * 🔄 «أعد قراءتها»: ما صار مفهومًا (صيغة أُضيفت بعد وصوله) يدخل الدفتر بوقته الأصلي ويُحذف من السجل؛ الباقي يبقى.
+     * بلا تنبيه (إشعار قديم). الموجود في الدفتر لا يتكرر. @return عدد ما دخل الدفتر.
+     */
+    @Synchronized
+    fun reparse(context: Context): Int {
+        val (parsed, remaining) = split(all(context), ::parseNotice)
+        val added = parsed.count { runCatching { BankLedger.add(context, it.second) }.getOrDefault(false) }
+        write(context, remaining)
+        if (added > 0) BankSync.syncAsync(context)
+        return added
+    }
+
+    /** نفس قراءة إشعار البنك الحي (ومعها SMS البنوك عبر عنوانها). */
+    fun parseNotice(n: UnparsedNotice): BankEntry? {
+        val sms = if (BankLedger.providerOf(n.pkg) == null) BankLedger.smsProvider(n.title) else null
+        return runCatching { BankLedger.parse(n.pkg, n.title, n.text, n.at, sms) }.getOrNull()
+    }
+
+    /** يقسم السجل: ما يُفهم الآن (مع قيده) وما لا يزال غير مفهوم. */
+    fun split(list: List<UnparsedNotice>, parse: (UnparsedNotice) -> BankEntry?): Pair<List<Pair<UnparsedNotice, BankEntry>>, List<UnparsedNotice>> {
+        val parsed = list.mapNotNull { n -> parse(n)?.let { n to it } }
+        val done = parsed.map { it.first }.toSet()
+        return parsed to list.filterNot { it in done }
+    }
+
     /** الأحدث أولًا، آخر [MAX]، وما مضى عليه أكثر من 7 أيام يُحذف. */
     fun keep(list: List<UnparsedNotice>, now: Long): List<UnparsedNotice> =
         list.filter { now - it.at < KEEP_MS }.sortedByDescending { it.at }.take(MAX)
