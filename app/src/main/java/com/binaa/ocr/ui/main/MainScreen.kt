@@ -162,7 +162,7 @@ fun MainScreen(
             when (page) {
                 Page.LEDGER -> LedgerPage(state, entries, links, reload, onEntered, onOpen, onDelete, onRename)
                 Page.CLOSED -> ClosedPage(state, entries, links, reload, onRestore, onOpen, onDelete)
-                Page.SETTINGS -> SettingsPage(entries, unparsed, synced, listening, reload, onCheckUpdate) { unparsed = emptyList() }
+                Page.SETTINGS -> SettingsPage(entries, unparsed, synced, listening, reload, onCheckUpdate) { unparsed = BankUnparsedLog.all(context); reload() }
             }
             Spacer(Modifier.height(20.dp))
         }
@@ -775,6 +775,12 @@ private fun SettingsPage(
                         ?.setPrimaryClip(android.content.ClipData.newPlainText("bank notices", BankUnparsedLog.asText(unparsed)))
                     android.widget.Toast.makeText(context, context.getString(R.string.ledger_unparsed_copied), android.widget.Toast.LENGTH_SHORT).show()
                 }, Modifier)
+                // 🔄 ما صار مفهومًا (صيغة أُضيفت بعد وصوله) يدخل الدفتر بوقته الأصلي.
+                TextButton(onClick = {
+                    val added = BankUnparsedLog.reparse(context)
+                    onClearUnparsed()
+                    android.widget.Toast.makeText(context, context.getString(R.string.ledger_unparsed_reparsed, added), android.widget.Toast.LENGTH_LONG).show()
+                }, modifier = Modifier.testTag("unparsed-reparse")) { Text(stringResource(R.string.ledger_unparsed_reparse), color = colors.brand) }
                 TextButton(onClick = { BankUnparsedLog.clear(context); onClearUnparsed() }) { Text(stringResource(R.string.ledger_unparsed_clear), color = colors.error) }
             }
         }
