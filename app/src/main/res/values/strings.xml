@@ -171,7 +171,7 @@
 تُحذف مع صورة إيصالها، ولا يمكن استرجاعها.</string>
     <string name="home_pending_empty">لا دفعات تنتظر الإدخال.</string>
     <string name="home_archive_empty">الأرشيف فارغ. الدفعات تبقى فيه يومين بعد «تم» ثم تُحذف.</string>
-    <string name="home_entered">تم</string>
+    <string name="home_entered">إدخال</string>
     <string name="home_restore">إرجاع</string>
     <string name="badge_channel">دفعات للإدخال</string>
     <plurals name="badge_text">
