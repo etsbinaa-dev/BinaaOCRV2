@@ -80,6 +80,8 @@ class GuardScanner(private val context: Context) {
                     // نفس العملية محفوظة (للإدخال/الأرشيف) أو نُبّه عنها من قبل (صورة ثم لقطة لها): لا إشعار ثانٍ.
                     if (!alreadyKnown(prefs, it)) {
                         val name = if (row.source == Source.WHATSAPP) WhatsAppNameListener.nameNear(context, row.added * 1000) else null
+                        // 📎 يُحفظ وحده في التطبيق (يظهر في الدفتر بلا ضغطة)، والإشعار للعلم (قرار المالك 28/12).
+                        runCatching { autoSave(uri, it, row.source, name) }
                         notifyReceipt(row.id, uri, it, row.source, name)
                         // إن وصل إشعار البنك بعدها: يُغلق وحده ويُسحب هذا الإشعار.
                         if (direct != null) runCatching { BankLedger.rememberReceipt(context, direct.first, direct.second, direct.third, notificationId(row.id)) }
@@ -105,6 +107,28 @@ class GuardScanner(private val context: Context) {
         val time = (r.date.value ?: r.date.candidates.firstOrNull())?.time
             ?.let { t -> t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') }.orEmpty()
         return "$provider|$amount|$date|$time"
+    }
+
+    /**
+     * إيصال واضح (مبلغ مؤكد، وتاريخ، وبنك) ⇒ يُنسخ ويُحفظ في «للإدخال» كما قُرئ، فيظهر في الدفتر وحده.
+     * نفس الصورة محفوظة ⇒ لا شيء. غير الواضح يبقى للمراجعة من الإشعار كما كان.
+     */
+    private fun autoSave(uri: Uri, r: ReceiptReading, source: Source, name: String?) {
+        val amount = r.amount.value ?: return
+        val date = r.date.value ?: r.date.candidates.firstOrNull() ?: return
+        val provider = (r.provider.value ?: r.provider.candidates.firstOrNull())?.name ?: return
+        val ext = when (context.contentResolver.getType(uri)) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+        val dir = java.io.File(context.filesDir, "intake").apply { mkdirs() }
+        val tmp = java.io.File(dir, "guard-" + java.util.UUID.randomUUID() + "." + ext)
+        context.contentResolver.openInputStream(uri)?.use { input -> tmp.outputStream().use { input.copyTo(it) } } ?: return
+        val store = PaymentStore(java.io.File(context.filesDir, PaymentStore.DIR_NAME))
+        val sha = PaymentStore.sha256(tmp)
+        if (store.list().any { it.imageSha256 == sha }) { tmp.delete(); return }
+        val label = name ?: context.getString(if (source == Source.WHATSAPP) R.string.guard_source_whatsapp else R.string.guard_source_screenshot)
+        runCatching {
+            store.save(label.trim(), amount.cents, date.date, date.time, provider, if (source == Source.WHATSAPP) "INCOMING" else "OUTGOING", tmp)
+        }.onFailure { tmp.delete() }
+        runCatching { com.binaa.ocr.ui.home.PendingBadge.update(context, store.pending().size) }
     }
 
     /** البنك والمبلغ ووقت الإيصال (المقروء منه، وإلا وقت وصول الصورة)، أو null. */
