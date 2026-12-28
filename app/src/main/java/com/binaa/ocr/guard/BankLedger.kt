@@ -77,13 +77,15 @@ object BankLedger {
     private val SENDER_BANKILY = Regex("""(?:Exp[ée]diteur|المرسل)\s*:\s*([^,\n]+),\s*(\d+)""")
     private val WASALAKUM = Regex("""وصلكم\s+من\s+(.+?)\s*\(\s*(\d+)\s*\)\s*مبلغ""")
     private val VOUS_A_ENVOYE = Regex("""(?:^|\n)\s*(.+?)\s+vous\s+a\s+envoy[ée]""", RegexOption.IGNORE_CASE)
+    // السداد: «Vous avez reçu 164900.0 MRU de NOM ( 12345678 )» ⇒ وارد.
+    private val RECU_DE = Regex("""Vous\s+avez\s+re[çc]u\s+[\d\s.,]+(?:MRU|أوقية)\s+de\s+(.+?)\s*\(\s*(\d{8})\s*\)""", RegexOption.IGNORE_CASE)
     private val ARSALA_LAKA = Regex("""أرسل\s+لك\s+(.+?)\s+(?:[\d.,]+\s*MRU|المبلغ)""")
     // السداد: «تم تعبئة رصيدكم بمبلغ … من الحساب البنكي رقم … (BMI)» ⇒ وارد إلى السداد من حساب بنكي
     private val RECHARGE = Regex("""تعبئة\s+رصيد""")
     private val RECHARGE_BANK = Regex("""الحساب\s+البنكي[^()\n]*\(\s*([A-Za-z]{2,10})\s*\)""")
     private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك|إيداع\s+(?:نقود|مبلغ)""")
     // إرسال منك / مشتريات / شحن: لا تدخل الدفتر
-    private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy|Vous\s+avez\s+pay""", RegexOption.IGNORE_CASE)
+    private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy|Vous\s+avez\s+pay|دفعتم""", RegexOption.IGNORE_CASE)
     private val AMOUNT = Regex("""(\d[\d\s]*(?:[.,]\d+)?)\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
     private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)|معرف\s+المعاملة\s*:?\s*(\d+)""", RegexOption.IGNORE_CASE)
     // الصادر: اسم المستفيد إن وُجد
@@ -93,6 +95,8 @@ object BankLedger {
     private val LISALIH = Regex("""لصالح\s+([^()\n]{2,60}?)\s*\(\s*(\d{8})\s*\)""")
     // السداد «PAIEMENT»: «Vous avez payé 1850.0 MRU à NOM DU COMMERCE» ⇒ صادر، الاسم = التاجر.
     private val PAYE_A = Regex("""pay[ée]\s+[\d\s.,]+(?:MRU|أوقية)\s+(?:à|a)\s+([^\n.]{2,60}?)\s*(?:\.|\n|$)""", RegexOption.IGNORE_CASE)
+    // السداد «PAIEMENT» بالعربية: «دفعتم مبلغ 173.0 أوقية جديدة لصالح NOM» (تاجر، بلا رقم).
+    private val LISALIH_NAME = Regex("""لصالح\s+([^()\n.]{2,60}?)\s*(?:\.|\n|$)""")
     private val PURCHASE = Regex("""تسديد\s+مشتريات|paiement""", RegexOption.IGNORE_CASE)
     private val TOPUP = Regex("""شحن\s+بطاق""")
     private val TASHKEEL = Regex("[\u064B-\u065F\u0670]")
@@ -106,6 +110,7 @@ object BankLedger {
         val incoming = when {
             SENDER_BANKILY.find(t)?.also { name = it.groupValues[1].trim(); phone = it.groupValues[2] } != null -> true
             WASALAKUM.find(t)?.also { name = it.groupValues[1].trim(); phone = it.groupValues[2] } != null -> true
+            RECU_DE.find(t)?.also { name = it.groupValues[1].trim(); phone = it.groupValues[2] } != null -> true
             VOUS_A_ENVOYE.find(t)?.also { name = it.groupValues[1].trim() } != null -> true
             ARSALA_LAKA.find(t)?.also { name = it.groupValues[1].trim() } != null -> true
             RECHARGE.containsMatchIn(t) -> { name = "تعبئة" + (RECHARGE_BANK.find(t)?.let { " من " + it.groupValues[1] } ?: ""); true }
@@ -127,6 +132,7 @@ object BankLedger {
                 BENEFICIARY.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
                 TO_NAME.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2].ifEmpty { null } } != null -> Unit
                 LISALIH.find(t)?.also { outName = it.groupValues[1].trim(); outPhone = it.groupValues[2] } != null -> Unit
+                LISALIH_NAME.find(t)?.also { outName = it.groupValues[1].trim() } != null -> Unit
                 TOPUP.containsMatchIn(t) -> outName = "شحن بطاقة"
                 PURCHASE.containsMatchIn(t) -> outName = "مشتريات"
             }

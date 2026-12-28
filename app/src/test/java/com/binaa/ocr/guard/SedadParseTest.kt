@@ -36,4 +36,20 @@ class SedadParseTest {
         assertEquals(185_000L, e?.cents)
         assertEquals("BOUTIQUE TEST", e?.name)
     }
+
+    @Test fun sedadPaiementArabicIsOutgoingWithMerchant() {
+        val e = BankLedger.parse("mr.digi.sedad", "PAIEMENT", "دفعتم مبلغ 173.0 أوقية جديدة لصالح Pharmacie Test", 1_766_000_000_000)
+        assertEquals(BankEntry.OUT, e?.state)
+        assertEquals(17_300L, e?.cents)
+        assertEquals("Pharmacie Test", e?.name)
+    }
+
+    @Test fun sedadRecuIsIncomingWithSenderAndPhone() {
+        val e = BankLedger.parse("mr.digi.sedad", "ENVOI", "Vous avez reçu 164900.0 MRU de Client Test ( 20000000 )", 1_766_000_000_000)
+        assertEquals(BankEntry.OPEN, e?.state)
+        assertEquals("SEDAD", e?.provider)
+        assertEquals(16_490_000L, e?.cents)
+        assertEquals("Client Test", e?.name)
+        assertEquals("20000000", e?.phone)
+    }
 }
