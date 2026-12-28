@@ -103,6 +103,7 @@
     <string name="v3_name_title">اسم صاحب الدفعة</string>
     <string name="v3_name_hint">مثلًا: محمد سالم</string>
     <string name="v3_name_save">حفظ</string>
+    <string name="v3_receipt_name_whatsapp">أرسلوا صورًا في واتساب قرب وقت الإيصال:</string>
     <string name="ledger_more">+ المزيد (%1$d)</string>
     <string name="guard_reminder_ledger">%1$d تحويلات في دفتر البنوك لم تُغلق</string>
     <string name="ledger_sync_off">🔗 غير مربوط بتطبيق بناء — من تطبيق بناء على هذا الجوال: الإرسال ← 🏦 البنوك ← «📲 ربط Binaa OCR».</string>

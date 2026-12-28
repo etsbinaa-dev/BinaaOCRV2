@@ -129,6 +129,23 @@ class WhatsAppNameListener : NotificationListenerService() {
             return names.singleOrNull()
         }
 
+        /**
+         * لنافذة اسم الإيصال: من أرسلوا صورًا في محادثات فردية خلال ساعة قبل [atMillis] أو 10 دقائق بعده،
+         * الأقرب أولًا، كل اسم مرة واحدة (بأقرب وقت له)، 4 على الأكثر.
+         */
+        fun namesAround(context: Context, atMillis: Long): List<Pair<String, Long>> =
+            nearest(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(KEY_PHOTOS, emptySet()).orEmpty(), atMillis)
+
+        fun nearest(entries: Collection<String>, atMillis: Long): List<Pair<String, Long>> =
+            entries.mapNotNull { e ->
+                val t = e.substringBefore('|').toLongOrNull() ?: return@mapNotNull null
+                val name = e.substringAfter('|', "").trim()
+                if (name.isEmpty() || atMillis - t !in -600_000L..3_600_000L) null else name to t
+            }
+                .sortedBy { kotlin.math.abs(atMillis - it.second) }
+                .distinctBy { it.first }
+                .take(4)
+
         fun enabled(context: Context): Boolean =
             androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
     }
