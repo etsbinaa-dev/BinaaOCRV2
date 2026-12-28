@@ -470,7 +470,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
     }
 }
 
-/** إيصال محفوظ ليس له تحويل في الدفتر (نقدًا، أو من هاتف آخر): «تم» يؤرشفه. لمسة = الصورة، مطوّلة = حذف. */
+/** إيصال محفوظ ليس له تحويل في الدفتر (نقدًا، أو من هاتف آخر): «أدخلته» يؤرشفه. لمسة = الصورة، مطوّلة = حذف. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ReceiptCard(
@@ -525,7 +525,10 @@ private fun ReceiptCard(
             style = MaterialTheme.typography.bodySmall,
             color = colors.textMuted,
         )
-        Primary(stringResource(R.string.home_entered), { onEntered(r.id) }, Modifier.fillMaxWidth().padding(top = 3.dp).testTag("entered-${r.id}"), compact = true)
+        // «✓ أدخلته» كبطاقة التحويل: إطار أحمر للصادر، أخضر ممتلئ للوارد.
+        val m = Modifier.fillMaxWidth().padding(top = 3.dp).testTag("entered-${r.id}")
+        if (out) Secondary(stringResource(R.string.ledger_done), { onEntered(r.id) }, m, compact = true, tint = OUT_AMOUNT)
+        else Primary(stringResource(R.string.ledger_done), { onEntered(r.id) }, m, compact = true, color = IN_AMOUNT)
     }
 }
 
