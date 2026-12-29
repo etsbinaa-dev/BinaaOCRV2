@@ -85,7 +85,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** إرجاع من الأرشيف إلى «للإدخال»، ويُعاد فتح سطرها في الدفتر إن أُغلق بـ«أدخلته». */
     fun renameReceipt(id: String, name: String) = change { store.rename(id, name) }
 
-    fun markPending(id: String) = change { store.markPending(id); setLedger(id, BankEntry.DONE, BankEntry.AUTO, to = BankEntry.OPEN) }
+    fun markPending(id: String) = change { store.markPending(id); setLedger(id, BankEntry.DONE, BankEntry.AUTO, to = BankEntry.OPEN); setLedger(id, BankEntry.OUT_DONE, to = BankEntry.OUT) }
 
     private fun setLedger(receiptId: String, vararg from: String, to: String) {
         val app = getApplication<Application>()

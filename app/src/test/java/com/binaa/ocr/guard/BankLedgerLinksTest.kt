@@ -40,6 +40,12 @@ class BankLedgerLinksTest {
         assertTrue(BankLedger.links(listOf(entry("o", 1_950_000, "2026-12-24T10:15", state = BankEntry.OUT)), listOf(receipt(1_950_000, "2026-12-24")), zone).isEmpty())
     }
 
+    @Test fun outgoingScreenshotLinksToOutgoingLine() {
+        val r = receipt(2_000_000, "2026-12-24", direction = "OUTGOING")
+        val o = entry("o", 2_000_000, "2026-12-24T18:36", state = BankEntry.OUT)
+        assertEquals(r, BankLedger.links(listOf(o), listOf(r), zone)["o"])
+    }
+
     @Test fun oneReceiptPerLineOldestFirst() {
         val r1 = receipt(500_000, "2026-12-24", saved = 1)
         val r2 = receipt(500_000, "2026-12-24", saved = 2)
