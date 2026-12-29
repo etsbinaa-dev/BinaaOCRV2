@@ -58,6 +58,8 @@
     <string name="ledger_unparsed_copy">📋 نسخ الكل</string>
     <string name="ledger_unparsed_copied">نُسخت — أرسلها لتُضاف صيغتها</string>
     <string name="ledger_unparsed_clear">مسح</string>
+    <string name="ledger_notify_unparsed">⚠️ إشعار من %1$s لم يُفهم — لم يدخل الدفتر</string>
+    <string name="ledger_notify_unparsed_hint">الإعدادات ← «إشعارات بنوك لم تُفهم»: انسخه وأرسله لتُضاف صيغته.</string>
     <string name="ledger_unparsed_reparse">🔄 أعد قراءتها</string>
     <string name="ledger_unparsed_reparsed">دخل الدفتر: %1$d</string>
     <string name="ledger_channel">دفتر البنوك: تحويلات جديدة</string>

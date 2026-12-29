@@ -45,7 +45,13 @@ class WhatsAppNameListener : NotificationListenerService() {
             val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
             val entry = BankLedger.parse(sbn.packageName, title, text, sbn.postTime, sms)
             // 🔍 لم يُفهم: يُحفظ نصه في «إشعارات بنوك لم تُفهم» لتُضاف صيغته.
-            if (entry == null) runCatching { BankUnparsedLog.add(context, UnparsedNotice(sbn.postTime, sbn.packageName, title, text)) }
+            if (entry == null) runCatching {
+                val notice = UnparsedNotice(sbn.postTime, sbn.packageName, title, text)
+                // ⚠️ إشعار من بنك معروف فيه مبلغ ولم يُفهم: تنبيه فورًا (لا يضيع وارد بصمت كما حدث مع السداد).
+                if (BankUnparsedLog.add(context, notice) && MONEY.containsMatchIn(listOfNotNull(title, text).joinToString(" "))) {
+                    LedgerNotifier.postUnparsed(context, sms ?: BankLedger.providerOf(sbn.packageName), notice)
+                }
+            }
             entry?.let {
                 val added = BankLedger.add(context, it)
                 // 🛒 إيصال نبّه عنه الحارس قبل هذا الإشعار ⇒ يُغلق ويُسحب إشعار الحارس.
