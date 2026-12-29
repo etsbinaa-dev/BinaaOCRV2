@@ -154,11 +154,12 @@ object BankLedger {
      * @return معرّف سطر الدفتر ← الإيصال المرتبط به.
      */
     fun links(entries: List<BankEntry>, receipts: List<PaymentRecord>, zone: ZoneId = ZoneId.systemDefault()): Map<String, PaymentRecord> {
-        val free = receipts.filter { it.direction != "OUTGOING" }.sortedBy { it.savedAtMillis }.toMutableList()
+        val free = receipts.sortedBy { it.savedAtMillis }.toMutableList()
         val out = LinkedHashMap<String, PaymentRecord>()
-        entries.filter { !it.outgoing }.sortedBy { it.at }.forEach { e ->
+        // الاتجاه نفسه: الوارد مع إيصال وارد، والصادر (OUT) مع لقطة إيصال صادر — فلا تظهر اللقطة بطاقة ثانية لنفس الدفعة.
+        entries.sortedBy { it.at }.forEach { e ->
             val day = Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate().toString()
-            val match = free.firstOrNull { it.amountCents == e.cents && it.date == day && (it.provider == null || it.provider == e.provider) }
+            val match = free.firstOrNull { (it.direction == "OUTGOING") == e.outgoing && it.amountCents == e.cents && it.date == day && (it.provider == null || it.provider == e.provider) }
             if (match != null) { free.remove(match); out[e.id] = match }
         }
         return out
