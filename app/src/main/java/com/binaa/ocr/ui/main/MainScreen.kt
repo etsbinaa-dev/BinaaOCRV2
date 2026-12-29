@@ -202,6 +202,8 @@ private fun Header(state: HomeState, synced: Pair<Long, String?>, listening: Boo
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.v3_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = colors.text, modifier = Modifier.weight(1f))
+        // 💱 الوحدة مرة واحدة هنا، والبطاقات أرقام فقط (الاسم يتسع في سطر واحد).
+        Text(stringResource(R.string.v3_unit_mro), style = MaterialTheme.typography.labelMedium, color = colors.textMuted)
     }
     // حالة في سطر واحد؛ ما يحتاج إجراء يظهر هنا ويفتح الإعدادات.
     val guardOff = !com.binaa.ocr.guard.Guard.permitted(context)
@@ -372,7 +374,7 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
             Spacer(Modifier.width(8.dp))
             Text(
                 // الاتجاه في المبلغ نفسه (مثل كشف الحساب): وارد «+» أخضر، صادر «−» أحمر.
-                "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 10) + " MRO\u2069",
+                "\u2066" + (if (out) "− " else "+ ") + grouped(e.cents / 10) + "\u2069",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (out) OUT_AMOUNT else IN_AMOUNT,
@@ -561,7 +563,7 @@ private fun ReceiptCard(
             )
             Spacer(Modifier.width(8.dp))
             Text(
-                "\u2066" + (if (out) "− " else "+ ") + grouped(r.amountCents / 10) + " MRO\u2069",
+                "\u2066" + (if (out) "− " else "+ ") + grouped(r.amountCents / 10) + "\u2069",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = if (out) OUT_AMOUNT else IN_AMOUNT,
@@ -680,7 +682,7 @@ private fun ClosedRow(
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, style = MaterialTheme.typography.bodyLarge, color = colors.text, maxLines = 2, modifier = Modifier.weight(1f))
-                Text("\u2066" + grouped(amount / 10) + " MRO\u2069", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.text)
+                Text("\u2066" + grouped(amount / 10) + "\u2069", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold, color = colors.text)
             }
             Text(detail, style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
         }
