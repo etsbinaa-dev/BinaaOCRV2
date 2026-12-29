@@ -22,7 +22,14 @@ class WhatsAppNameListener : NotificationListenerService() {
 
     /** عند التفعيل أو إعادة الاتصال: ما في لوحة الإشعارات الآن من تطبيقات البنوك يدخل الدفتر. */
     override fun onListenerConnected() {
+        setConnected(applicationContext, true)
         runCatching { activeNotifications?.forEach { recordBank(applicationContext, it) } }
+    }
+
+    /** 🔌 قطعه أندرويد (تحديث، توفير بطارية): يُطلب الاتصال من جديد فورًا، والحارس يعيد المحاولة دوريًا. */
+    override fun onListenerDisconnected() {
+        setConnected(applicationContext, false)
+        rebind(applicationContext)
     }
 
     companion object {
@@ -151,6 +158,21 @@ class WhatsAppNameListener : NotificationListenerService() {
                 .sortedBy { kotlin.math.abs(atMillis - it.second) }
                 .distinctBy { it.first }
                 .take(4)
+
+        private const val KEY_CONNECTED = "listener_connected"
+
+        private fun setConnected(context: Context, on: Boolean) =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_CONNECTED, on).apply()
+
+        fun rebind(context: Context) {
+            runCatching { requestRebind(android.content.ComponentName(context, WhatsAppNameListener::class.java)) }
+        }
+
+        /** من الحارس الدوري: الإذن مُعطى لكن الخدمة غير متصلة ⇒ إعادة الاتصال (فيقرأ ما في لوحة الإشعارات). */
+        fun ensureConnected(context: Context) {
+            if (!enabled(context)) return
+            if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CONNECTED, false)) rebind(context)
+        }
 
         fun enabled(context: Context): Boolean =
             androidx.core.app.NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)

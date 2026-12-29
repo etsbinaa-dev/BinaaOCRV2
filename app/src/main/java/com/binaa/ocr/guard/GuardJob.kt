@@ -12,6 +12,7 @@ class GuardJob : JobService() {
 
     override fun onStartJob(params: JobParameters): Boolean {
         worker = thread(name = "binaa-guard") {
+            runCatching { WhatsAppNameListener.ensureConnected(applicationContext) } // 🔌 لا تضيع التحويلات إن قُطعت الخدمة
             runCatching { GuardScanner(applicationContext).scan() }
             runCatching { GuardScanner.morningReminder(applicationContext) }
             runCatching { BankSync.sync(applicationContext) } // ما فات (بلا شبكة) وما طابق
