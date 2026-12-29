@@ -16,10 +16,11 @@ object BankUnparsedLog {
     private const val KEEP_MS = 7L * 86_400_000L
 
     @Synchronized
-    fun add(context: Context, n: UnparsedNotice) {
+    fun add(context: Context, n: UnparsedNotice): Boolean {
         val list = all(context)
-        if (list.any { it.text == n.text && it.title == n.title }) return
+        if (list.any { it.text == n.text && it.title == n.title }) return false
         write(context, keep(list + n, System.currentTimeMillis()))
+        return true
     }
 
     @Synchronized
