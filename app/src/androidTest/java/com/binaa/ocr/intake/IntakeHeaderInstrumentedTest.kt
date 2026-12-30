@@ -182,7 +182,7 @@ class IntakeHeaderInstrumentedTest {
         val draft = first.draft!!
         // ما قُرئ بيقين يملأ المراجعة.
         assertEquals(NAME, draft.name)
-        assertEquals("3150", draft.amount)
+        assertEquals("31500", draft.amount) // 3150 MRU ⇒ الحقل بالـMRO
         assertEquals("2026-08-03", draft.date)
         assertEquals("SEDAD", draft.provider)
         assertEquals("INCOMING", draft.direction)
@@ -190,7 +190,7 @@ class IntakeHeaderInstrumentedTest {
 
         // تعديل من المستخدم قبل الحفظ.
         val activity = currentIntake()!!
-        instrumentation.runOnMainSync { activity.viewModel.editDraft { it.copy(amount = "3 200") } }
+        instrumentation.runOnMainSync { activity.viewModel.editDraft { it.copy(amount = "32 000") } }
         instrumentation.runOnMainSync { activity.viewModel.save() }
         waitUntil("intake closed after save") { currentIntake() == null }
 

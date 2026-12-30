@@ -74,7 +74,8 @@ data class PaymentDraft(
     /** INCOMING / OUTGOING، أو null حتى يختار المستخدم. */
     val direction: String? = null,
 ) {
-    val amountCents: Long? get() = PaymentStore.parseAmount(amount)
+    /** 💱 الحقل بالأوقية القديمة (MRO) كما في ريمسوفت؛ يُحفظ بالسنتيم MRU (MRO ÷ 10). */
+    val amountCents: Long? get() = PaymentStore.parseAmount(amount)?.let { (it + 5) / 10 }?.takeIf { it > 0 }
     val localDate: LocalDate? get() = runCatching { LocalDate.parse(date.trim()) }.getOrNull()
     val localTime: LocalTime? get() = time.trim().takeIf { it.isNotEmpty() }?.let { t -> runCatching { LocalTime.parse(t) }.getOrNull() }
     private val timeValid: Boolean get() = time.isBlank() || localTime != null
@@ -257,7 +258,8 @@ class IntakeViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
-    private fun amountText(cents: Long) = (cents / 100).toString() + if (cents % 100 == 0L) "" else "." + (cents % 100).toString().padStart(2, '0')
+    /** MRU بالسنتيم ⇒ نص MRO (× 10): 315000 ⇒ «31500»، 17355 ⇒ «1735.5». */
+    private fun amountText(cents: Long) = (cents / 10).toString() + if (cents % 10 == 0L) "" else "." + (cents % 10).toString()
 
     private fun decodeOrNull(file: File): Bitmap? = try {
         MlKitOcrAdapter.decodeFullImage(file)
