@@ -303,7 +303,7 @@ private fun ReviewForm(draft: PaymentDraft, header: HeaderUi.Done, onEdit: ((Pay
             singleLine = true,
             modifier = Modifier.fillMaxWidth().testTag("review-amount"),
         )
-        Candidates(draft.amountCandidates, { "\u2066$it MRU\u2069" }) { c -> onEdit { it.copy(amount = c) } }
+        Candidates(draft.amountCandidates, { "\u2066$it MRO\u2069" }) { c -> onEdit { it.copy(amount = c) } }
         OutlinedTextField(
             value = draft.date,
             onValueChange = { v -> onEdit { it.copy(date = v) } },
@@ -430,11 +430,11 @@ private fun <T> FieldRow(label: Int, field: ReceiptField<T>, tag: String, show: 
     }
 }
 
-/** 6200 MRU، أو 6200.50 MRU إن كان فيه كسر. اتجاه LTR داخل النص العربي. */
+/** 💱 بالأوقية القديمة كما في الدفتر: 6200 MRU ⇒ «62000 MRO». اتجاه LTR داخل النص العربي. */
 private fun formatAmount(a: Amount): String {
-    val units = a.cents / 100
-    val cents = a.cents % 100
-    return "\u2066" + (if (cents == 0L) "$units" else a.canonical) + " MRU\u2069"
+    val units = a.cents / 10
+    val rest = a.cents % 10
+    return "\u2066" + units + (if (rest == 0L) "" else ".$rest") + " MRO\u2069"
 }
 
 private fun formatDate(d: PaymentDate): String =
@@ -480,7 +480,7 @@ private fun Rejected(reason: IntakeRejection) {
 private fun DuplicateWarning(d: PaymentStore.Duplicate) {
     val colors = Binaa.colors
     val where = stringResource(if (d.record.status == PaymentStatus.ARCHIVED) R.string.duplicate_in_archive else R.string.duplicate_in_pending)
-    val text = if (d.sameImage) stringResource(R.string.duplicate_same_image, where, d.record.name, d.record.amountText, d.record.date)
+    val text = if (d.sameImage) stringResource(R.string.duplicate_same_image, where, d.record.name, (d.record.amountCents / 10).toString(), d.record.date)
     else stringResource(R.string.duplicate_same_values, where)
     Text(
         "⚠ $text",
