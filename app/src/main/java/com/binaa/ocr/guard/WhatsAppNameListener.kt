@@ -14,7 +14,12 @@ import androidx.core.app.NotificationCompat
 class WhatsAppNameListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
-        if (sbn.packageName !in PACKAGES) { runCatching { recordBank(applicationContext, sbn) }; return }
+        if (sbn.packageName !in PACKAGES) {
+            runCatching { recordBank(applicationContext, sbn) }.onFailure { e ->
+                heard(applicationContext, sbn.postTime, sbn.packageName, null, ListenLog.ERROR + ": " + e.javaClass.simpleName + " " + e.message.orEmpty().take(60))
+            }
+            return
+        }
         val n = sbn.notification ?: return
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
         runCatching { record(applicationContext, sbn.postTime, n) }
@@ -23,7 +28,9 @@ class WhatsAppNameListener : NotificationListenerService() {
     /** عند التفعيل أو إعادة الاتصال: ما في لوحة الإشعارات الآن من تطبيقات البنوك يدخل الدفتر. */
     override fun onListenerConnected() {
         setConnected(applicationContext, true)
-        runCatching { activeNotifications?.forEach { recordBank(applicationContext, it) } }
+        val active = runCatching { activeNotifications }.getOrNull()
+        heard(applicationContext, System.currentTimeMillis(), "Binaa OCR", "🔌 ${active?.size ?: 0}", ListenLog.CONNECTED)
+        runCatching { active?.forEach { recordBank(applicationContext, it) } }
     }
 
     /** 🔌 قطعه أندرويد (تحديث، توفير بطارية): يُطلب الاتصال من جديد فورًا، والحارس يعيد المحاولة دوريًا. */
@@ -44,14 +51,18 @@ class WhatsAppNameListener : NotificationListenerService() {
                     val t = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
                     val x = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString().orEmpty()
                     runCatching { BankUnparsedLog.add(context, UnparsedNotice(sbn.postTime, sbn.packageName, t, x)) }
+                    heard(context, sbn.postTime, sbn.packageName, listOfNotNull(t, x).joinToString(" — "), ListenLog.UNKNOWN_APP)
                 }
                 return
             }
-            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
             val title = n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-            val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: return
+            if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) { heard(context, sbn.postTime, sbn.packageName, title, ListenLog.SUMMARY); return }
+            val text = (n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: n.extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+                ?: run { heard(context, sbn.postTime, sbn.packageName, title, ListenLog.NO_TEXT); return }
+            val said = listOfNotNull(title, text).joinToString(" — ")
             val entry = BankLedger.parse(sbn.packageName, title, text, sbn.postTime, sms)
             // 🔍 لم يُفهم: يُحفظ نصه في «إشعارات بنوك لم تُفهم» لتُضاف صيغته.
+            if (entry == null) heard(context, sbn.postTime, sbn.packageName, said, ListenLog.UNPARSED)
             if (entry == null) runCatching {
                 val notice = UnparsedNotice(sbn.postTime, sbn.packageName, title, text)
                 // ⚠️ إشعار من بنك معروف فيه مبلغ ولم يُفهم: تنبيه فورًا (لا يضيع وارد بصمت كما حدث مع السداد).
@@ -61,12 +72,18 @@ class WhatsAppNameListener : NotificationListenerService() {
             }
             entry?.let {
                 val added = BankLedger.add(context, it)
+                heard(context, sbn.postTime, sbn.packageName, said, if (!added) ListenLog.DUPLICATE else if (it.outgoing) ListenLog.ADDED_OUT else ListenLog.ADDED)
                 // 🛒 إيصال نبّه عنه الحارس قبل هذا الإشعار ⇒ يُغلق ويُسحب إشعار الحارس.
                 runCatching { BankLedger.matchRememberedReceipts(context).forEach { id -> androidx.core.app.NotificationManagerCompat.from(context).cancel(id) } }
                 // 🔔 جديد وما زال مفتوحًا (ليس بيعًا مباشرًا أُغلق وحده): تنبيه يفتح الدفتر.
                 if (added) BankLedger.all(context).firstOrNull { e -> e.id == it.id }?.let { e -> LedgerNotifier.post(context, e) }
                 BankSync.syncAsync(context) // إلى تطبيق بناء فورًا (إن كان مربوطًا)
             }
+        }
+
+        /** 📡 «سجل السماع»: لا يُوقف شيئًا إن فشل. */
+        private fun heard(context: Context, at: Long, pkg: String, text: String?, result: String) {
+            runCatching { ListenLog.add(context, Heard(at, pkg, text.orEmpty(), result)) }
         }
 
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")

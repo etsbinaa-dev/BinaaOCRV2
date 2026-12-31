@@ -93,6 +93,17 @@
     <string name="v3_listener_on">✅ مفعّلة</string>
     <string name="v3_binaa_status">✅ مربوط · آخر إرسال %1$s · بيع مباشر أُغلق اليوم: %2$d</string>
     <string name="v3_settings_binaa">🔗 تطبيق بناء</string>
+    <string name="listen_log_title">📡 سجل السماع (%1$d)</string>
+    <string name="listen_log_none">لم يُسمع إشعار بنك بعد.</string>
+    <string name="listen_log_refresh">🔄 تحديث</string>
+    <string name="listen_added">✅ دخل الدفتر</string>
+    <string name="listen_added_out">✅ دخل الدفتر (صادر)</string>
+    <string name="listen_duplicate">⏭️ موجود من قبل، لم يُضف</string>
+    <string name="listen_unparsed">🔍 لم يُفهم</string>
+    <string name="listen_unknown_app">❓ تطبيق غير معروف</string>
+    <string name="listen_summary">ملخص مجموعة، تُجوهل</string>
+    <string name="listen_no_text">بلا نص</string>
+    <string name="listen_connected">🔌 اتصل بالإشعارات</string>
     <string name="v3_unparsed_none">لا شيء. كل إشعارات البنوك مفهومة ✅</string>
     <string name="v3_transfer_no_name">تحويل</string>
     <string name="v3_add_name">✏️ أضف الاسم</string>
