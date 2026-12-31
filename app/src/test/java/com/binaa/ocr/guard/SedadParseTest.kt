@@ -52,4 +52,19 @@ class SedadParseTest {
         assertEquals("Client Test", e?.name)
         assertEquals("20000000", e?.phone)
     }
+
+    @Test fun bmciSmsWithNarrowSpaceThousands() {
+        val e = BankLedger.parse("com.samsung.android.messaging", "BMCI", "Vous avez envoyé 450\u202F000 MRU à  depuis votre compte Masrvi.", 1_766_000_000_000, BankLedger.smsProvider("BMCI"))
+        assertEquals(BankEntry.OUT, e?.state)
+        assertEquals(45_000_000L, e?.cents)
+    }
+
+    @Test fun bciPaySmsIsOutgoingWithPayee() {
+        assertEquals("BCIPAY", BankLedger.smsProvider("BCI PAY"))
+        val e = BankLedger.parse("com.samsung.android.messaging", "BCI PAY", "أرسلتم مبلغ 1900.0 أوقية جديدة لصالح عميل تجريبي ( 20000000 )", 1_766_000_000_000, BankLedger.smsProvider("BCI PAY"))
+        assertEquals(BankEntry.OUT, e?.state)
+        assertEquals("BCIPAY", e?.provider)
+        assertEquals(190_000L, e?.cents)
+        assertEquals("عميل تجريبي", e?.name)
+    }
 }

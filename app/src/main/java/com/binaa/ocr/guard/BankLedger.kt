@@ -69,6 +69,8 @@ object BankLedger {
     /** رسالة SMS من بنك (المرسل في عنوان الإشعار): «BMCI» = مصرفي. */
     fun smsProvider(title: String?): String? = when (title?.trim()?.uppercase()) {
         "BMCI", "MASRVI" -> "MASRVI"
+        // «BCI PAY»: رسائل بصيغة السداد («أرسلتم مبلغ … لصالح …»).
+        "BCI PAY", "BCIPAY", "BCI" -> "BCIPAY"
         else -> null
     }
 
@@ -86,6 +88,7 @@ object BankLedger {
     private val RECHARGE_BANK = Regex("""الحساب\s+البنكي[^()\n]*\(\s*([A-Za-z]{2,10})\s*\)""")
     private val DEPOSIT = Regex("""يضاف\s+إلى\s+حسابك|إيداع\s+(?:نقود|مبلغ)""")
     // إرسال منك / مشتريات / شحن: لا تدخل الدفتر
+    private val NBSP = Regex("[\u00A0\u2007\u202F]")
     private val OUTGOING = Regex("""B[ée]n[ée]ficiaire|المستفيد|تسديد\s+مشتريات|أرسلت|قمتم|Vous\s+avez\s+envoy|Vous\s+avez\s+pay|دفعتم""", RegexOption.IGNORE_CASE)
     private val AMOUNT = Regex("""(\d[\d\s]*(?:[.,]\d+)?)\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
     private val REF = Regex("""REF\s*(\d+)|المرجع\s*[:(]?\s*(\d+)|معرف\s+المعاملة\s*:?\s*(\d+)""", RegexOption.IGNORE_CASE)
@@ -105,7 +108,8 @@ object BankLedger {
     /** تحويل وارد من نص إشعار تطبيق بنك، أو null (ليس واردًا، أو صيغة غير معروفة). */
     fun parse(pkg: String, title: String?, text: String, postTime: Long, providerOverride: String? = null): BankEntry? {
         val provider = providerOverride ?: providerOf(pkg) ?: return null
-        val t = (listOfNotNull(title, text).joinToString("\n")).replace(TASHKEEL, "")
+        // المسافة الضيقة/غير المنكسرة بين الآلاف («450 000 MRU» في رسائل SMS) ⇒ مسافة عادية، وإلا قُرئ المبلغ «000».
+        val t = (listOfNotNull(title, text).joinToString("\n")).replace(TASHKEEL, "").replace(NBSP, " ")
         var name: String? = null
         var phone: String? = null
         val incoming = when {
