@@ -301,10 +301,9 @@ object BankLedger {
         }
     }.getOrDefault(emptyList())
 
-    /** @return true إن أُضيف سطر جديد (لا مكرر ولا قبل التسوية). */
+    /** @return true إن أُضيف سطر جديد (لا مكرر). */
     @Synchronized
     fun add(context: Context, entry: BankEntry): Boolean {
-        if (entry.at <= settledAt(context, entry.provider)) return false
         val list = all(context)
         if (list.any { it.id == entry.id }) return false
         // ✏️ اسم كتبته من قبل لنفس الحساب (البنك + الرقم) يحلّ محل اسم الإشعار.
@@ -324,27 +323,7 @@ object BankLedger {
         aliasKey(e.provider, e.phone)?.let { context.getSharedPreferences(ALIASES, Context.MODE_PRIVATE).getString(it, null) }
 
     /**
-     * «تسوية» بنك واحد (بعد ضبط حساباته في المحاسبة): يُمسح كل ما فيه حتى [now] — المفتوح والمغلق والصادر — بلا أرشيف.
-     * يُحفظ وقت التسوية فلا يعود إشعار قديم بعدها. البنوك الأخرى لا تتغير، والإيصالات المحفوظة لا تُمس.
-     */
-    @Synchronized
-    fun settle(context: Context, provider: String, now: Long = System.currentTimeMillis()) {
-        context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE).edit().putLong(provider, now).apply()
-        val before = all(context)
-        val after = afterSettle(before, provider, now)
-        write(context, after)
-        (before.map { it.id } - after.map { it.id }.toSet()).forEach { LedgerNotifier.cancel(context, it) }
-    }
-
-    fun settledAt(context: Context, provider: String): Long =
-        context.getSharedPreferences(SETTLED, Context.MODE_PRIVATE).getLong(provider, 0L)
-
-    /** ما يبقى بعد تسوية [provider] في [now]: كل البنوك الأخرى، وما وصل من هذا البنك بعد التسوية. */
-    fun afterSettle(list: List<BankEntry>, provider: String, now: Long): List<BankEntry> =
-        list.filterNot { it.provider == provider && it.at <= now }
-
-    /**
-     * 🧠 ذاكرة الزبون: لكل اسم مرسل، كم مرة أُغلق «دين أُدخل» وكم مرة «شراء مباشر» (والتلقائي). تبقى بعد التسوية.
+     * 🧠 ذاكرة الزبون: لكل اسم مرسل، كم مرة أُغلق «دين أُدخل» وكم مرة «شراء مباشر» (والتلقائي).
      * إعادة الفتح تُنقص ما زيد. على الهاتف فقط.
      */
     private fun countHabit(context: Context, e: BankEntry, state: String, delta: Int) {

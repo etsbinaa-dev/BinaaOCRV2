@@ -49,11 +49,6 @@
     <string name="ledger_closed_auto">🛒 شراء مباشر · تلقائي (إيصال مطابق)</string>
     <string name="ledger_closed_matched">🛒 شراء مباشر · فاتورة بنك في بناء</string>
     <string name="ledger_reopen">↩ إعادة فتح</string>
-    <string name="ledger_settle">🧾 تسوية</string>
-    <string name="ledger_settle_title">تسوية %1$s؟</string>
-    <string name="ledger_settle_body">بعد ضبط حساباته: يُمسح كل ما فيه حتى الآن (%1$d سطرًا) ويبدأ من الصفر. لا أرشيف ولا رجوع. البنوك الأخرى لا تتغير.</string>
-    <string name="ledger_settle_open_warning">⚠️ ما زال فيه %1$d لم يُغلق (⁦%2$s MRO⁩) — سيُمسح أيضًا.</string>
-    <string name="ledger_settle_confirm">تسوية</string>
     <string name="ledger_unparsed_title">🔍 إشعارات بنوك لم تُفهم (%1$d)</string>
     <string name="ledger_unparsed_copy">📋 نسخ الكل</string>
     <string name="ledger_unparsed_copied">نُسخت — أرسلها لتُضاف صيغتها</string>
@@ -98,9 +93,6 @@
     <string name="v3_listener_on">✅ مفعّلة</string>
     <string name="v3_binaa_status">✅ مربوط · آخر إرسال %1$s · بيع مباشر أُغلق اليوم: %2$d</string>
     <string name="v3_settings_binaa">🔗 تطبيق بناء</string>
-    <string name="v3_settings_settle">🧾 التسوية</string>
-    <string name="v3_settle_help">بعد ضبط حساب بنك في المحاسبة: «تسوية» تمسح كل ما فيه وتبدأ من الصفر.</string>
-    <string name="v3_settle_lines">%1$d سطرًا</string>
     <string name="v3_unparsed_none">لا شيء. كل إشعارات البنوك مفهومة ✅</string>
     <string name="v3_transfer_no_name">تحويل</string>
     <string name="v3_add_name">✏️ أضف الاسم</string>
