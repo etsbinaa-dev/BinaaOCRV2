@@ -772,6 +772,34 @@ private fun SettingsPage(
         }
     }
     Spacer(Modifier.height(12.dp))
+    // 📡 سجل السماع: كل إشعار بنك (أو فيه مبلغ) وصل إلى التطبيق، وماذا حدث له — لمعرفة أين يضيع تحويل.
+    var heard by remember { mutableStateOf(com.binaa.ocr.guard.ListenLog.all(context)) }
+    Section {
+        SectionTitle(stringResource(R.string.listen_log_title, heard.size))
+        if (heard.isEmpty()) {
+            Text(stringResource(R.string.listen_log_none), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
+        } else {
+            heard.forEach { h ->
+                Text(
+                    clock(h.at) + " · " + (com.binaa.ocr.guard.BankLedger.providerOf(h.pkg)?.let { providerLabel(it) } ?: h.pkg) + " → " + listenResult(h.result) + "\n" + h.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                    maxLines = 3,
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Secondary(stringResource(R.string.ledger_unparsed_copy), {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("listen log", com.binaa.ocr.guard.ListenLog.asText(heard)))
+                    android.widget.Toast.makeText(context, context.getString(R.string.ledger_unparsed_copied), android.widget.Toast.LENGTH_SHORT).show()
+                }, Modifier.testTag("listen-log-copy"))
+                TextButton(onClick = { heard = com.binaa.ocr.guard.ListenLog.all(context) }) { Text(stringResource(R.string.listen_log_refresh), color = colors.brand) }
+                TextButton(onClick = { com.binaa.ocr.guard.ListenLog.clear(context); heard = emptyList() }) { Text(stringResource(R.string.ledger_unparsed_clear), color = colors.error) }
+            }
+        }
+    }
+    Spacer(Modifier.height(12.dp))
     // 🔄 تحقق من التحديث الآن: إن وُجد يظهر الشريط في الأعلى؛ وإلا رسالة «نسختك الأحدث».
     val upToDate = stringResource(R.string.update_none)
     val found = stringResource(R.string.update_found)
@@ -781,6 +809,19 @@ private fun SettingsPage(
             onCheckUpdate { newer -> android.widget.Toast.makeText(context, if (newer) found else upToDate, android.widget.Toast.LENGTH_LONG).show() }
         }, modifier = Modifier.testTag("check-update")) { Text(stringResource(R.string.update_check_now), color = colors.brand) }
     }
+}
+
+@Composable
+private fun listenResult(result: String): String = when {
+    result == com.binaa.ocr.guard.ListenLog.ADDED -> stringResource(R.string.listen_added)
+    result == com.binaa.ocr.guard.ListenLog.ADDED_OUT -> stringResource(R.string.listen_added_out)
+    result == com.binaa.ocr.guard.ListenLog.DUPLICATE -> stringResource(R.string.listen_duplicate)
+    result == com.binaa.ocr.guard.ListenLog.UNPARSED -> stringResource(R.string.listen_unparsed)
+    result == com.binaa.ocr.guard.ListenLog.UNKNOWN_APP -> stringResource(R.string.listen_unknown_app)
+    result == com.binaa.ocr.guard.ListenLog.SUMMARY -> stringResource(R.string.listen_summary)
+    result == com.binaa.ocr.guard.ListenLog.NO_TEXT -> stringResource(R.string.listen_no_text)
+    result == com.binaa.ocr.guard.ListenLog.CONNECTED -> stringResource(R.string.listen_connected)
+    else -> "⚠️ $result"
 }
 
 @Composable
