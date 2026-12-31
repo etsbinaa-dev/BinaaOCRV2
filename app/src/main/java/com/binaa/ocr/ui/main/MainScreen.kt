@@ -709,7 +709,6 @@ private fun SettingsPage(
 ) {
     val context = LocalContext.current
     val colors = Binaa.colors
-    var settling by remember { mutableStateOf<String?>(null) }
 
     GuardCard()
     Spacer(Modifier.height(12.dp))
@@ -748,28 +747,6 @@ private fun SettingsPage(
     }
     Spacer(Modifier.height(12.dp))
 
-    val banks = entries.map { it.provider }.distinct().sortedBy { BANK_ORDER.indexOf(it).let { i -> if (i < 0) 99 else i } }
-    if (banks.isNotEmpty()) {
-        Section {
-            SectionTitle(stringResource(R.string.v3_settings_settle))
-            Text(stringResource(R.string.v3_settle_help), style = MaterialTheme.typography.bodySmall, color = colors.textMuted)
-            banks.forEach { b ->
-                val inBank = entries.filter { it.provider == b }
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Badge(providerLabel(b), badgeColor(b))
-                    Text(
-                        "  " + stringResource(R.string.v3_settle_lines, inBank.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textMuted,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = { settling = b }, modifier = Modifier.testTag("settle-$b")) { Text(stringResource(R.string.ledger_settle), color = colors.textMuted) }
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-    }
-
     Section {
         SectionTitle(stringResource(R.string.ledger_unparsed_title, unparsed.size))
         if (unparsed.isEmpty()) {
@@ -803,27 +780,6 @@ private fun SettingsPage(
         TextButton(onClick = {
             onCheckUpdate { newer -> android.widget.Toast.makeText(context, if (newer) found else upToDate, android.widget.Toast.LENGTH_LONG).show() }
         }, modifier = Modifier.testTag("check-update")) { Text(stringResource(R.string.update_check_now), color = colors.brand) }
-    }
-
-    settling?.let { b ->
-        val inBank = entries.filter { it.provider == b }
-        val stillOpen = inBank.filter { it.state == BankEntry.OPEN || it.state == BankEntry.OUT }
-        AlertDialog(
-            onDismissRequest = { settling = null },
-            title = { Text(stringResource(R.string.ledger_settle_title, providerLabel(b))) },
-            text = {
-                Text(
-                    stringResource(R.string.ledger_settle_body, inBank.size) +
-                        if (stillOpen.isEmpty()) "" else "\n" + stringResource(R.string.ledger_settle_open_warning, stillOpen.size, grouped(stillOpen.sumOf { it.cents } / 10)),
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { BankLedger.settle(context, b); reload(); settling = null }, modifier = Modifier.testTag("settle-confirm")) {
-                    Text(stringResource(R.string.ledger_settle_confirm), color = colors.error)
-                }
-            },
-            dismissButton = { TextButton(onClick = { settling = null }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
-        )
     }
 }
 
