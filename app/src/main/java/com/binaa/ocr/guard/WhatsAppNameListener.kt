@@ -87,17 +87,21 @@ class WhatsAppNameListener : NotificationListenerService() {
         }
 
         private val PACKAGES = setOf("com.whatsapp", "com.whatsapp.w4b")
-        private val NOT_BANKS = listOf("messaging", "mms", "sms", "truecaller", "dialer", "telecom", "contacts")
+        // البريد الإلكتروني (Samsung Email، Gmail، Outlook): نسخة من إشعار تطبيق البنك نفسه، لا تطبيق بنك جديد.
+        private val NOT_BANKS = listOf("messaging", "mms", "sms", "truecaller", "dialer", "telecom", "contacts", "email", "mail", "com.google.android.gm", "outlook")
         private val MONEY = Regex("""\d[\d\s.,]*\s*(?:MRU|أوقية)""", RegexOption.IGNORE_CASE)
 
         private fun isSmsApp(pkg: String) = pkg.lowercase().let { "messaging" in it || "mms" in it || "sms" in it }
 
         /** إشعار فيه مبلغ (MRU/أوقية) من تطبيق ليس بنكًا معروفًا، وليس تطبيقاتنا (Binaa OCR، تطبيق بناء) ولا المتصفح ولا الرسائل القصيرة وكاشف المتصل. */
+        /** الرسائل القصيرة وكاشف المتصل والبريد الإلكتروني: ليست تطبيقات بنوك. */
+        fun notBank(pkg: String): Boolean = pkg.lowercase().let { p -> NOT_BANKS.any { it in p } }
+
         fun unknownMoney(pkg: String, n: Notification): Boolean {
             val p = pkg.lowercase()
             if ("binaa" in p || "webapk" in p || "chrome" in p || p == "android") return false
             // الرسائل القصيرة وكاشف المتصل: إعلانات الاتصالات (باقات بالأوقية)، ليست تطبيقات بنوك.
-            if (NOT_BANKS.any { it in p }) return false
+            if (notBank(p)) return false
             if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return false
             val text = listOfNotNull(
                 n.extras.getCharSequence(Notification.EXTRA_TITLE),
