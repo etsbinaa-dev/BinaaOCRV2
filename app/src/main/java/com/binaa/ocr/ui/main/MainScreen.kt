@@ -457,14 +457,27 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
             receipt?.takeIf { it.status == PaymentStatus.PENDING }?.let { onEntered(it.id) }
             Unit
         }
-        val direct = { BankLedger.setState(context, e.id, BankEntry.DIRECT); reload() }
+        // 🛒 لا يُغلق شيء إلا بإذن صريح (المالك 31/12): «شراء مباشر» يسأل أولًا.
+        var askDirect by remember(e.id) { mutableStateOf(false) }
+        val direct = { askDirect = true }
+        if (askDirect) {
+            AlertDialog(
+                onDismissRequest = { askDirect = false },
+                title = { Text(stringResource(R.string.ledger_direct_confirm_title)) },
+                text = { Text(stringResource(R.string.ledger_direct_confirm_body, "\u2066" + grouped(e.cents / 10) + "\u2069", e.name ?: e.phone ?: stringResource(R.string.ledger_deposit))) },
+                confirmButton = {
+                    TextButton(onClick = { askDirect = false; BankLedger.setState(context, e.id, BankEntry.DIRECT); reload() }, modifier = Modifier.testTag("direct-confirm-${e.id}")) {
+                        Text(stringResource(R.string.ledger_direct_confirm_yes), color = colors.brand)
+                    }
+                },
+                dismissButton = { TextButton(onClick = { askDirect = false }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+            )
+        }
+        // الزران ثابتان: «✓ قيّدتها» الأخضر دائمًا، و«شراء مباشر» بإطار (العادة تُكتب نصًا فقط).
         Row(Modifier.fillMaxWidth().padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (out) {
                 // «أدخلته» بلون المبلغ: أحمر للصادر، أخضر للوارد.
                 Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true, tint = OUT_AMOUNT)
-            } else if (hint == BankEntry.DIRECT) {
-                Secondary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true)
-                Primary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
             } else {
                 Primary(stringResource(R.string.ledger_done), done, Modifier.weight(1f).testTag("done-${e.id}"), compact = true, color = IN_AMOUNT)
                 Secondary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
