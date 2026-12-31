@@ -168,10 +168,13 @@ class WhatsAppNameListener : NotificationListenerService() {
             runCatching { requestRebind(android.content.ComponentName(context, WhatsAppNameListener::class.java)) }
         }
 
-        /** من الحارس الدوري: الإذن مُعطى لكن الخدمة غير متصلة ⇒ إعادة الاتصال (فيقرأ ما في لوحة الإشعارات). */
+        /**
+         * عند فتح التطبيق، وبعد تحديثه أو إعادة تشغيل الهاتف، ومن الحارس: طلب إعادة الاتصال دائمًا إن كان الإذن مُعطى.
+         * لا يُعتمد على علامة «متصل»: إن قتل أندرويد العملية بلا إشعار قطع تبقى العلامة «متصل» كذبًا وتضيع التحويلات (31/12).
+         * الخدمة المتصلة لا يضرها الطلب؛ والمنقطعة تعود وتقرأ ما في لوحة الإشعارات فيدخل الدفتر.
+         */
         fun ensureConnected(context: Context) {
-            if (!enabled(context)) return
-            if (!context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CONNECTED, false)) rebind(context)
+            if (enabled(context)) rebind(context)
         }
 
         fun enabled(context: Context): Boolean =
