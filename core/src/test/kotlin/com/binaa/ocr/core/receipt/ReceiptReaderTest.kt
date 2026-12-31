@@ -288,6 +288,19 @@ class ReceiptReaderTest {
     }
 
     @Test
+    fun bcipay_newScreen_currencyGluedBeforeThousands() {
+        // «63 100,00أوقية»: ML Kit يقرأ «أوقية63» ثم «100,00» ⇒ 63 100,00 (لا 100).
+        val r = read(
+            W("BCIpay", 430, 250),
+            W("jgl63", 230, 900, 100), W("100,00", 345, 900, 120),
+            W("TR012345678", 120, 1150),
+            W("14:22:18", 60, 1270), W("20-07-2026", 240, 1270),
+        )
+        assertEquals(ReceiptField.found(Provider.BCIPAY), r.provider)
+        assertEquals(ReceiptField.found(amount("63100.00")), r.amount)
+    }
+
+    @Test
     fun bcipay_readAsBClpay_isStillBciPay() {
         val r = read(W("BClpay", 430, 200), W("12.500,00", 590, 825), W("20-07-2026", 536, 1160))
         assertEquals(ReceiptField.found(Provider.BCIPAY), r.provider)

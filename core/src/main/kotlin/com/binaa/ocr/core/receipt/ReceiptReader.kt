@@ -162,10 +162,13 @@ object ReceiptReader {
         GLUED_RESIDUE.matchEntire(text)?.groupValues?.get(1)
             // «000,00أوقية» (BCI Pay الجديد: العملة ملتصقة بالمبلغ) ⇒ «000,00».
             ?: GLUED_CURRENCY.matchEntire(text)?.groupValues?.get(1)
+            // «أوقية63» + «100,00»: العملة ملتصقة بأول الآلاف من جهة اليسار ⇒ «63» فيُضم إلى «100,00» (63 100,00 لا 100).
+            ?: GLUED_CURRENCY_BEFORE.matchEntire(text)?.groupValues?.get(1)
             ?: text
 
     private val GLUED_RESIDUE = Regex("""(\d[\d.,]*)[:：؛;][^\d]+""")
     private val GLUED_CURRENCY = Regex("""(\d[\d.]*,\d{2})[^\d\s.,:]+""")
+    private val GLUED_CURRENCY_BEFORE = Regex("""[^\d\s.,:\-−–]+(\d{1,3})""")
 
     /**
      * للتشخيص فقط (يُعرض على شاشة المستخدم، لا يُسجَّل ولا يُحفظ): صفوف جسم الإيصال كما قرأها ML Kit، من اليسار إلى اليمين،
