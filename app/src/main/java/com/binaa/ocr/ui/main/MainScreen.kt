@@ -451,11 +451,20 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
                 color = colors.brand,
             )
         }
-        val done = {
-            BankLedger.setState(context, e.id, if (out) BankEntry.OUT_DONE else BankEntry.DONE)
-            reload()
-            receipt?.takeIf { it.status == PaymentStatus.PENDING }?.let { onEntered(it.id) }
-            Unit
+        // ✓ «قيّدتها» يسأل أولًا أيضًا: لا تختفي دفعة بضغطة خاطئة (المالك 31/12).
+        var askDone by remember(e.id) { mutableStateOf(false) }
+        val done = { askDone = true }
+        if (askDone) {
+            ConfirmClose(
+                body = stringResource(R.string.ledger_done_confirm_body, "\u2066" + grouped(e.cents / 10) + "\u2069", e.name ?: e.phone ?: stringResource(R.string.ledger_deposit)),
+                tag = "done-confirm-${e.id}",
+                onDismiss = { askDone = false },
+            ) {
+                askDone = false
+                BankLedger.setState(context, e.id, if (out) BankEntry.OUT_DONE else BankEntry.DONE)
+                reload()
+                receipt?.takeIf { it.status == PaymentStatus.PENDING }?.let { onEntered(it.id) }
+            }
         }
         // 🛒 لا يُغلق شيء إلا بإذن صريح (المالك 31/12): «شراء مباشر» يسأل أولًا.
         var askDirect by remember(e.id) { mutableStateOf(false) }
@@ -591,8 +600,16 @@ private fun ReceiptCard(
         )
         // «✓ أدخلته» كبطاقة التحويل: إطار أحمر للصادر، أخضر ممتلئ للوارد.
         val m = Modifier.fillMaxWidth().padding(top = 3.dp).testTag("entered-${r.id}")
-        if (out) Secondary(stringResource(R.string.ledger_done), { onEntered(r.id) }, m, compact = true, tint = OUT_AMOUNT)
-        else Primary(stringResource(R.string.ledger_done), { onEntered(r.id) }, m, compact = true, color = IN_AMOUNT)
+        var askDone by remember(r.id) { mutableStateOf(false) }
+        if (askDone) {
+            ConfirmClose(
+                body = stringResource(R.string.ledger_done_confirm_body, "\u2066" + grouped(r.amountCents / 10) + "\u2069", r.name),
+                tag = "entered-confirm-${r.id}",
+                onDismiss = { askDone = false },
+            ) { askDone = false; onEntered(r.id) }
+        }
+        if (out) Secondary(stringResource(R.string.ledger_done), { askDone = true }, m, compact = true, tint = OUT_AMOUNT)
+        else Primary(stringResource(R.string.ledger_done), { askDone = true }, m, compact = true, color = IN_AMOUNT)
     }
     }
 }
@@ -822,6 +839,19 @@ private fun SettingsPage(
             onCheckUpdate { newer -> android.widget.Toast.makeText(context, if (newer) found else upToDate, android.widget.Toast.LENGTH_LONG).show() }
         }, modifier = Modifier.testTag("check-update")) { Text(stringResource(R.string.update_check_now), color = colors.brand) }
     }
+}
+
+/** سؤال «✓ قيّدتها؟» قبل أن تختفي الدفعة من الدفتر. */
+@Composable
+private fun ConfirmClose(body: String, tag: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    val colors = Binaa.colors
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ledger_done_confirm_title)) },
+        text = { Text(body) },
+        confirmButton = { TextButton(onClick = onConfirm, modifier = Modifier.testTag(tag)) { Text(stringResource(R.string.ledger_done_confirm_yes), color = colors.brand) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+    )
 }
 
 @Composable
