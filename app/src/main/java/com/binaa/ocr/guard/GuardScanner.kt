@@ -73,7 +73,7 @@ class GuardScanner(private val context: Context) {
                 val uri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, row.id)
                 // 👪 صورة من مجموعة واتساب (عائلة…): ليست دفعة زبون ⇒ لا حفظ ولا تنبيه.
                 val group = row.source == Source.WHATSAPP && runCatching { WhatsAppNameListener.fromGroupOnly(context, row.added * 1000) }.getOrDefault(false)
-                if (!group) read(ocr, uri, row.source)?.let {
+                if (!group) read(ocr, uri, row.source)?.let { (it, toAccount) ->
                     receipts++
                     // صورة (واتساب أو لقطة) تطابق تحويلًا في الدفتر (نفس البنك والمبلغ، خلال ساعة): تنبيه الدفتر وصلك ⇒ لا تنبيه ثانٍ.
                     // لا إغلاق: نوع الدفعة تحدده فاتورة تطبيق بناء، لا الصورة (قاعدة المالك 26/12).
@@ -81,7 +81,8 @@ class GuardScanner(private val context: Context) {
                     if (direct != null && runCatching { BankLedger.hasMatch(context, direct.first, direct.second, direct.third) }.getOrDefault(false)) return@let
                     // نفس العملية محفوظة (للإدخال/الأرشيف) أو نُبّه عنها من قبل (صورة ثم لقطة لها): لا إشعار ثانٍ.
                     if (!alreadyKnown(prefs, it)) {
-                        val name = if (row.source == Source.WHATSAPP) WhatsAppNameListener.nameNear(context, row.added * 1000) else null
+                        // 🏦 تحويل إلى رقم حساب بنكي (لا هاتف): لا يُنسب لآخر من أرسل صورة في واتساب، يبقى «من واتساب» (قرار المالك 31/12).
+                        val name = if (row.source == Source.WHATSAPP && !toAccount) WhatsAppNameListener.nameNear(context, row.added * 1000) else null
                         // 📎 يُحفظ وحده في التطبيق (يظهر في الدفتر بلا ضغطة)، والإشعار للعلم (قرار المالك 28/12).
                         runCatching { autoSave(uri, it, row.source, name) }
                         notifyReceipt(row.id, uri, it, row.source, name)
@@ -172,7 +173,7 @@ class GuardScanner(private val context: Context) {
     }
 
     /** إيصال معروف (تطبيق + مبلغ، ولو غير مؤكد) أو null. أي فشل = ليس إيصالًا. */
-    private fun read(ocr: MlKitOcrAdapter, uri: Uri, source: Source): ReceiptReading? {
+    private fun read(ocr: MlKitOcrAdapter, uri: Uri, source: Source): Pair<ReceiptReading, Boolean>? {
         val bitmap = decode(uri) ?: return null
         return try {
             val document = ocr.read(bitmap)
@@ -182,7 +183,7 @@ class GuardScanner(private val context: Context) {
             val top = if (source == Source.SCREENSHOT) (bitmap.height * HEADER_FALLBACK).toInt() else 0
             ReceiptReader.read(document, top).takeIf {
                 it.provider.status != FieldStatus.NOT_FOUND && it.amount.status != FieldStatus.NOT_FOUND
-            }
+            }?.let { it to toBankAccount(document.lines.map { l -> l.text }) }
         } catch (e: Exception) {
             null
         } catch (e: OutOfMemoryError) {
@@ -281,6 +282,10 @@ class GuardScanner(private val context: Context) {
     }
 
     companion object {
+        /** رقم حساب بنكي (RIB: 23 رقمًا) في الإيصال ⇒ تحويل إلى حساب لا إلى هاتف. معرّف بنكيلي 19 رقمًا فلا يُعدّ. */
+        private val ACCOUNT = Regex("""\d(?: ?\d){19,}""")
+        fun toBankAccount(lines: List<String>): Boolean = lines.any { ACCOUNT.containsMatchIn(it) }
+
         /** اتجاه الدفعة لمراجعة فُتحت من إشعار الحارس (الاسم لا يُقرأ من الصورة). */
         const val EXTRA_DIRECTION = "com.binaa.ocr.GUARD_DIRECTION"
         /** اسم المرسل من إشعار WhatsApp (إن طابق إشعار صورة واحد). */
