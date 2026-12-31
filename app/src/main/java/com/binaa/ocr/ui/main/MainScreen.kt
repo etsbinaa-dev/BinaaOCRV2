@@ -323,7 +323,7 @@ private fun LedgerPage(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         shown.forEach { item ->
             when (item) {
-                is Item.Entry -> EntryCard(item.e, links[item.e.id], state.icons[item.e.provider], reload, onEntered, onOpen)
+                is Item.Entry -> EntryCard(item.e, links[item.e.id], state.icons[item.e.provider], reload, onEntered, onOpen, BankLedger.swapPartner(entries, item.e))
                 is Item.Receipt -> ReceiptCard(item.r, state.icons[item.r.provider], onEntered, onOpen, onDelete, onRename)
             }
         }
@@ -332,7 +332,7 @@ private fun LedgerPage(
 
 /** بطاقة تحويل: البنك والوقت والمبلغ، ثم الاسم، ثم التفاصيل، ثم الأزرار. */
 @Composable
-private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.compose.ui.graphics.ImageBitmap?, reload: () -> Unit, onEntered: (String) -> Unit, onOpen: (PaymentRecord) -> Unit) {
+private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.compose.ui.graphics.ImageBitmap?, reload: () -> Unit, onEntered: (String) -> Unit, onOpen: (PaymentRecord) -> Unit, partner: BankEntry? = null) {
     val context = LocalContext.current
     val colors = Binaa.colors
     val out = e.state == BankEntry.OUT
@@ -492,6 +492,34 @@ private fun EntryCard(e: BankEntry, receipt: PaymentRecord?, icon: androidx.comp
                 Secondary(stringResource(R.string.ledger_direct), direct, Modifier.weight(1f).testTag("direct-${e.id}"), compact = true)
             }
         }
+        // 🔄 تبديل محتمل (وارد ⇄ صادر بالمبلغ نفسه، في اليوم نفسه، من بنك آخر): قيد OD واحد يغلقهما معًا، بعد سؤال.
+        if (partner != null) {
+            var askSwap by remember(e.id, partner.id) { mutableStateOf(false) }
+            val inE = if (out) partner else e
+            val outE = if (out) e else partner
+            val pair = providerLabel(outE.provider) + " −" + grouped(e.cents / 10) + " ⇄ " + providerLabel(inE.provider) + " +" + grouped(e.cents / 10)
+            Text(
+                stringResource(R.string.ledger_swap_hint, "\u2066" + pair + "\u2069", partner.name ?: partner.phone ?: ""),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.brand,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Secondary(stringResource(R.string.ledger_swap), { askSwap = true }, Modifier.fillMaxWidth().padding(top = 3.dp).testTag("swap-${e.id}"), compact = true)
+            if (askSwap) {
+                AlertDialog(
+                    onDismissRequest = { askSwap = false },
+                    title = { Text(stringResource(R.string.ledger_swap)) },
+                    text = { Text(stringResource(R.string.ledger_swap_confirm_body, "\u2066" + pair + "\u2069")) },
+                    confirmButton = {
+                        TextButton(onClick = { askSwap = false; BankLedger.swap(context, inE.id, outE.id); reload() }, modifier = Modifier.testTag("swap-confirm-${e.id}")) {
+                            Text(stringResource(R.string.ledger_swap_confirm_yes), color = colors.brand)
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { askSwap = false }) { Text(stringResource(R.string.intake_cancel), color = colors.text) } },
+                )
+            }
+        }
     }
     }
 }
@@ -638,11 +666,14 @@ private fun ClosedPage(
             if (i > 0) Divider()
             val t = Instant.ofEpochMilli(e.at).atZone(ZoneId.systemDefault())
             val reason = if (e.state == BankEntry.AUTO) BankLedger.autoReason(context, e.id) else null
+            val swapped = e.state == BankEntry.SWAP || e.state == BankEntry.OUT_SWAP
+            val other = if (swapped) BankLedger.swapPartnerId(context, e.id)?.let { id -> entries.firstOrNull { it.id == id } } else null
             ClosedRow(
                 title = (if (e.outgoing) "↑ " else "") + (e.name ?: e.phone ?: stringResource(if (e.outgoing) R.string.v3_transfer_no_name else R.string.ledger_deposit)),
                 amount = e.cents,
                 detail = providerLabel(e.provider) + " · \u2066" + t.dayOfMonth.toString().padStart(2, '0') + "/" + t.monthValue.toString().padStart(2, '0') + " " +
                     t.hour.toString().padStart(2, '0') + ":" + t.minute.toString().padStart(2, '0') + "\u2069 · " + when {
+                        swapped -> stringResource(R.string.ledger_closed_swap, other?.let { providerLabel(it.provider) } ?: "")
                         reason?.startsWith("G|") == true -> stringResource(R.string.ledger_closed_auto_guard, reason.removePrefix("G|").toLongOrNull()?.let { clock(it) } ?: "")
                         reason?.startsWith("S|") == true -> stringResource(R.string.ledger_closed_auto_saved, reason.removePrefix("S|"))
                         else -> stringResource(
@@ -657,7 +688,7 @@ private fun ClosedPage(
                         )
                     },
                 tag = "closed-${e.id}",
-                onReopen = if (e.state == BankEntry.MATCHED) null else ({
+                onReopen = if (e.state == BankEntry.MATCHED) null else if (swapped) ({ BankLedger.unswap(context, e.id); reload() }) else ({
                     val r = links[e.id]
                     val wasDone = e.state == BankEntry.DONE || e.state == BankEntry.AUTO
                     BankLedger.setState(context, e.id, if (e.outgoing) BankEntry.OUT else BankEntry.OPEN)
@@ -999,7 +1030,7 @@ private fun BankMark(name: String, icon: androidx.compose.ui.graphics.ImageBitma
 
 private val BANK_ORDER = listOf("BANKILY", "MASRVI", "SEDAD", "BIMBANK", "CLICK", "BCIPAY")
 
-private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED, BankEntry.OUT_DONE, BankEntry.OUT_SKIP)
+private val CLOSED = setOf(BankEntry.DONE, BankEntry.DIRECT, BankEntry.AUTO, BankEntry.MATCHED, BankEntry.OUT_DONE, BankEntry.OUT_SKIP, BankEntry.SWAP, BankEntry.OUT_SWAP)
 
 /** لون شارة البنك: لونه الرسمي. */
 private fun badgeColor(p: String) = officialColor(p)

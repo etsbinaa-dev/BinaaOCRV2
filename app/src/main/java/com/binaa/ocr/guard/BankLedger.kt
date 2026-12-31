@@ -24,7 +24,7 @@ data class BankEntry(
     val state: String = OPEN,
 ) {
     /** مبلغ خرج منك (لم يُغلق، أو «أدخلته»، أو «شخصي»): لا يُطابق إيصالًا ولا يُرسل إلى تطبيق بناء. */
-    val outgoing: Boolean get() = state == OUT || state == OUT_DONE || state == OUT_SKIP
+    val outgoing: Boolean get() = state == OUT || state == OUT_DONE || state == OUT_SKIP || state == OUT_SWAP
 
     companion object {
         const val OPEN = "OPEN"
@@ -35,6 +35,9 @@ data class BankEntry(
         const val OUT_DONE = "OUT_DONE"
         const val OUT_SKIP = "OUT_SKIP"
         const val AUTO = "AUTO"
+        /** 🔄 تبديل بين بنكين (قيد OD واحد في المحاسبة): الوارد SWAP والصادر OUT_SWAP، يُغلقان ويُعادان معًا. */
+        const val SWAP = "SWAP"
+        const val OUT_SWAP = "OUT_SWAP"
     }
 }
 
@@ -50,6 +53,7 @@ object BankLedger {
     private const val MEMORY = "bank_ledger_memory"
     private const val AUTO_REASONS = "bank_ledger_auto_reasons"
     private const val ALIASES = "bank_ledger_aliases"
+    private const val SWAPS = "bank_ledger_swaps"
     private const val AUTO_SEEN = "auto_seen"
     private const val GUARD_RECEIPTS = "guard_receipts"
     private const val GUARD_USED = "guard_used"
@@ -342,6 +346,51 @@ object BankLedger {
         name ?: return 0 to 0
         val c = context.getSharedPreferences(MEMORY, Context.MODE_PRIVATE).getString(habitKey(name), null)?.split(",")?.map { it.toIntOrNull() ?: 0 }
         return (c?.getOrNull(0) ?: 0) to (c?.getOrNull(1) ?: 0)
+    }
+
+    /**
+     * 🔄 الطرف الآخر لتبديل محتمل: وارد مفتوح ⇄ صادر مفتوح، بالمبلغ نفسه، في اليوم نفسه، من بنك آخر. الأقرب وقتًا
+     * (التبديل عادة في الساعة نفسها، ويتأخر أحيانًا لعطل في أحد التطبيقات). لا يغيّر شيئًا.
+     */
+    fun swapPartner(entries: List<BankEntry>, e: BankEntry, zone: ZoneId = ZoneId.systemDefault()): BankEntry? {
+        if (e.state != BankEntry.OPEN && e.state != BankEntry.OUT) return null
+        val want = if (e.state == BankEntry.OPEN) BankEntry.OUT else BankEntry.OPEN
+        val day = Instant.ofEpochMilli(e.at).atZone(zone).toLocalDate()
+        return entries.filter {
+            it.state == want && it.cents == e.cents && it.provider != e.provider &&
+                Instant.ofEpochMilli(it.at).atZone(zone).toLocalDate() == day
+        }.minByOrNull { abs(it.at - e.at) }
+    }
+
+    /** 🔄 «تبديل (OD)»: يُغلق الوارد والصادر معًا، ويُحفظ أنهما زوج (لإعادتهما معًا). */
+    @Synchronized
+    fun swap(context: Context, inId: String, outId: String) {
+        val list = all(context)
+        val a = list.firstOrNull { it.id == inId && it.state == BankEntry.OPEN } ?: return
+        val b = list.firstOrNull { it.id == outId && it.state == BankEntry.OUT } ?: return
+        write(context, list.map { when (it.id) { a.id -> it.copy(state = BankEntry.SWAP); b.id -> it.copy(state = BankEntry.OUT_SWAP); else -> it } })
+        context.getSharedPreferences(SWAPS, Context.MODE_PRIVATE).edit().putString(a.id, b.id).putString(b.id, a.id).apply()
+        LedgerNotifier.cancel(context, a.id)
+        LedgerNotifier.cancel(context, b.id)
+    }
+
+    fun swapPartnerId(context: Context, id: String): String? =
+        context.getSharedPreferences(SWAPS, Context.MODE_PRIVATE).getString(id, null)
+
+    /** ↩ إعادة تبديل: يعود الطرفان معًا (الوارد مفتوحًا، والصادر ينتظر). */
+    @Synchronized
+    fun unswap(context: Context, id: String) {
+        val prefs = context.getSharedPreferences(SWAPS, Context.MODE_PRIVATE)
+        val ids = setOfNotNull(id, prefs.getString(id, null))
+        write(context, all(context).map {
+            when {
+                it.id !in ids -> it
+                it.state == BankEntry.SWAP -> it.copy(state = BankEntry.OPEN)
+                it.state == BankEntry.OUT_SWAP -> it.copy(state = BankEntry.OUT)
+                else -> it
+            }
+        })
+        prefs.edit().apply { ids.forEach { remove(it) } }.apply()
     }
 
     fun habitKey(name: String) = name.trim().replace(Regex("\\s+"), " ").lowercase()

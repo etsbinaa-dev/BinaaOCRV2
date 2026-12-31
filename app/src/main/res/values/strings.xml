@@ -41,6 +41,11 @@
     <string name="ledger_done_confirm_title">✓ قيّدتها؟</string>
     <string name="ledger_done_confirm_body">هل أدخلت %1$s من %2$s في المحاسبة؟ يُنقل إلى «المغلق».</string>
     <string name="ledger_done_confirm_yes">نعم، قيّدتها</string>
+    <string name="ledger_swap">🔄 تبديل (OD)</string>
+    <string name="ledger_swap_hint">🔄 يبدو تبديلًا: %1$s · %2$s</string>
+    <string name="ledger_swap_confirm_body">قيّدت OD بين الحسابين؟ %1$s. يُغلق السطران معًا.</string>
+    <string name="ledger_swap_confirm_yes">نعم، قيّدت OD</string>
+    <string name="ledger_closed_swap">🔄 OD · تبديل مع %1$s</string>
     <string name="ledger_direct_confirm_title">🛒 شراء مباشر؟</string>
     <string name="ledger_direct_confirm_body">إغلاق %1$s من %2$s شراءً مباشرًا؟ يُنقل إلى «المغلق».</string>
     <string name="ledger_direct_confirm_yes">نعم، شراء مباشر</string>
