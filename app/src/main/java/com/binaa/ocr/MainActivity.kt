@@ -83,6 +83,7 @@ class MainActivity : ComponentActivity() {
     /** دفعة حُفظت من المشاركة أثناء غياب الشاشة: تظهر عند العودة. */
     override fun onResume() {
         super.onResume()
+        runCatching { com.binaa.ocr.guard.WhatsAppNameListener.ensureConnected(applicationContext) } // 🔌 فتح التطبيق يعيد سماع الإشعارات
         viewModel.refresh()
     }
 }
